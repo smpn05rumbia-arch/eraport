@@ -1,0 +1,1681 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sistem Input TP & Nilai e-Rapor — UPT SMP Negeri Satap 5 Rumbia</title>
+<style>
+:root{
+  --bg:#f1f5f9; --card:#ffffff; --ink:#0f172a; --muted:#475569; --line:#e2e8f0;
+  --brand:#0f766e; --brand-hover:#115e59; --brand-ink:#ffffff; --brand-soft:#ccfbf1; --brand-tint:#f0fdfa;
+  --warn:#be123c; --warn-soft:#ffe4e6; --ok:#15803d; --ok-soft:#dcfce7;
+  --amber:#b45309; --amber-soft:#fef3c7; --field:#ffffff;
+  --shadow:0 1px 3px rgba(15,23,42,.06), 0 1px 2px rgba(15,23,42,.04);
+  --shadow-lg:0 10px 25px -5px rgba(15,23,42,.08), 0 8px 10px -6px rgba(15,23,42,.04);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0b1120; --card:#131c31; --ink:#f1f5f9; --muted:#94a3b8; --line:#1e293b;
+    --brand:#2dd4bf; --brand-hover:#5eead4; --brand-ink:#042f2e; --brand-soft:#113836; --brand-tint:#0f2928;
+    --warn:#fb7185; --warn-soft:#3b121d; --ok:#4ade80; --ok-soft:#113321;
+    --amber:#fbbf24; --amber-soft:#362609; --field:#0f172a;
+    --shadow:0 1px 3px rgba(0,0,0,.35);
+    --shadow-lg:0 12px 28px rgba(0,0,0,.45);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0b1120; --card:#131c31; --ink:#f1f5f9; --muted:#94a3b8; --line:#1e293b;
+  --brand:#2dd4bf; --brand-hover:#5eead4; --brand-ink:#042f2e; --brand-soft:#113836; --brand-tint:#0f2928;
+  --warn:#fb7185; --warn-soft:#3b121d; --ok:#4ade80; --ok-soft:#113321;
+  --amber:#fbbf24; --amber-soft:#362609; --field:#0f172a;
+  --shadow:0 1px 3px rgba(0,0,0,.35);
+  --shadow-lg:0 12px 28px rgba(0,0,0,.45);
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--ink);font:14.5px/1.55 'Inter',system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
+
+/* Header */
+header{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20;box-shadow:0 1px 2px rgba(15,23,42,.03)}
+.wrap{max-width:1140px;margin:0 auto;padding:0 18px;width:100%}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:64px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand-icon{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#0f766e,#14b8a6);color:#fff;display:grid;place-items:center;font-weight:800;font-size:16px;letter-spacing:-.5px;flex-shrink:0;box-shadow:0 2px 6px rgba(15,118,110,.28)}
+.brand h1{font-size:16px;margin:0;font-weight:700;letter-spacing:-.01em;line-height:1.25}
+.brand small{display:block;font-size:12px;color:var(--muted);font-weight:500}
+
+.banner{background:var(--brand-tint);color:var(--ink);border-bottom:1px solid var(--line);font-size:13px;padding:9px 0}
+.banner .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+
+main{padding:22px 0 48px;flex:1}
+footer{border-top:1px solid var(--line);background:var(--card);padding:14px 0;font-size:12.5px;color:var(--muted);text-align:center}
+
+/* Cards & Layout */
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:18px;box-shadow:var(--shadow)}
+.card h2{font-size:15.5px;margin:0 0 6px;font-weight:700;letter-spacing:-.01em}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.grow{flex:1 1 240px}
+label.f{display:block;font-size:12.5px;font-weight:600;color:var(--muted);margin-bottom:5px;text-transform:uppercase;letter-spacing:.03em}
+
+/* Inputs & Buttons */
+input[type=text],input[type=number],input[type=email],input[type=password],select{
+  width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:9px;background:var(--field);color:var(--ink);font:inherit;transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus,button:focus-visible{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px rgba(15,118,110,.16)}
+button{font:inherit;font-weight:500;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;transition:all .15s;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button:hover:not(:disabled){border-color:var(--brand);background:var(--brand-tint)}
+button.primary{background:var(--brand);color:var(--brand-ink);border-color:var(--brand);font-weight:600;box-shadow:0 1px 2px rgba(15,118,110,.25)}
+button.primary:hover:not(:disabled){background:var(--brand-hover);border-color:var(--brand-hover)}
+button.ghost{border-color:transparent;background:transparent;color:var(--muted)}
+button.ghost:hover:not(:disabled){background:var(--bg);color:var(--ink)}
+button.danger{color:var(--warn)}
+button.danger:hover:not(:disabled){background:var(--warn-soft);border-color:var(--warn)}
+button.sm{padding:5px 10px;font-size:13px;border-radius:7px}
+button:disabled{opacity:.5;cursor:not-allowed}
+
+/* Navigation Tabs */
+.tabs{display:flex;gap:6px;background:var(--card);padding:6px;border-radius:12px;border:1px solid var(--line);margin-bottom:18px;box-shadow:var(--shadow);overflow-x:auto}
+.tabs button{border:0;border-radius:8px;background:transparent;padding:9px 16px;color:var(--muted);font-weight:600;white-space:nowrap}
+.tabs button:hover{color:var(--ink);background:var(--bg)}
+.tabs button[aria-selected=true]{background:var(--brand);color:var(--brand-ink);box-shadow:0 1px 3px rgba(15,118,110,.25)}
+
+/* Chips */
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{padding:6px 13px;border-radius:999px;font-size:13px;font-weight:500}
+.chip[aria-pressed=true]{background:var(--brand);color:var(--brand-ink);border-color:var(--brand);font-weight:600}
+
+/* Tables */
+.tpwrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+table{width:100%;border-collapse:collapse}
+th{font-size:11.5px;text-align:left;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.03em;padding:10px 10px;background:var(--bg);border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover{background:rgba(15,118,110,.03)}
+td.n{color:var(--muted);width:38px;text-align:right;font-variant-numeric:tabular-nums}
+td select{width:auto;min-width:66px;padding:6px 8px}
+td.tp{min-width:290px;width:100%}
+th:nth-child(2),th:nth-child(3){width:1%}
+
+.cnt{font-size:12px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.cnt.near{color:var(--warn);font-weight:700}
+.status{font-size:13px;color:var(--muted)}
+.status.err{color:var(--warn);font-weight:600}
+.status.ok{color:var(--ok);font-weight:600}
+.empty{padding:34px 16px;text-align:center;color:var(--muted)}
+.msg{padding:11px 14px;border-radius:10px;font-size:13.5px;margin:0 0 12px;border:1px solid transparent}
+.msg.err{background:var(--warn-soft);color:var(--warn);border-color:rgba(190,18,60,.2)}
+.msg.info{background:var(--brand-tint);color:var(--ink);border-color:rgba(15,118,110,.25)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#0f172a;color:#f8fafc;padding:11px 18px;border-radius:10px;font-size:13.5px;font-weight:500;max-width:92vw;z-index:50;box-shadow:var(--shadow-lg)}
+.toast.err{background:var(--warn);color:#fff}
+
+/* Login Card */
+.login-wrap{max-width:410px;margin:36px auto}
+.login{padding:28px;border-radius:16px;box-shadow:var(--shadow-lg)}
+.login-head{text-align:center;margin-bottom:20px}
+.login-head .brand-icon{width:48px;height:48px;font-size:20px;margin:0 auto 12px;border-radius:13px}
+.login-head h2{font-size:19px;margin:0 0 4px}
+.login-head p{margin:0;font-size:13px;color:var(--muted)}
+
+.hint{font-size:13px;color:var(--muted);margin:8px 0 0}
+
+/* Input Nilai spesifik */
+.nilai-inp{width:76px!important;text-align:center;font-weight:700;padding:6px 8px!important;font-variant-numeric:tabular-nums}
+.tr-btn{min-width:44px;padding:5px 8px;font-size:12px;font-weight:700;border-radius:7px;text-align:center}
+.tr-btn[data-val="T"]{background:var(--ok-soft);color:var(--ok);border-color:var(--ok)}
+.tr-btn[data-val="R"]{background:var(--amber-soft);color:var(--amber);border-color:var(--amber)}
+.tr-btn[data-val=""]{color:var(--muted);opacity:.75}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.badge.ok{background:var(--ok-soft);color:var(--ok)}
+.badge.err{background:var(--warn-soft);color:var(--warn)}
+.badge.wait{background:var(--bg);color:var(--muted);border:1px solid var(--line)}
+.badge.tag{background:var(--brand-soft);color:var(--brand)}
+.badge.role-op{background:var(--amber-soft);color:var(--amber)}
+
+.tp-legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line);font-size:13px}
+.tp-legend div{background:var(--bg);padding:9px 11px;border-radius:9px;border:1px solid var(--line)}
+.tp-legend b{color:var(--brand)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+.stat-pill{display:inline-flex;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--line);padding:5px 11px;border-radius:8px;font-size:12.5px;color:var(--muted)}
+.stat-pill b{color:var(--ink)}
+@media (max-width:600px){
+  .bar small{display:none}
+  .card{padding:15px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <div class="brand">
+      <div class="brand-icon">eR</div>
+      <div>
+        <h1>Sistem Input TP & Nilai e-Rapor</h1>
+        <small>UPT SMP Negeri Satap 5 Rumbia • Kabupaten Jeneponto</small>
+      </div>
+    </div>
+    <div class="row" id="userbox"></div>
+  </div>
+</header>
+<div id="banner"></div>
+<main><div class="wrap" id="app"></div></main>
+<footer>
+  <div class="wrap">Sistem Administrasi Penilaian e-Rapor SMP • UPT SMP Negeri Satap 5 Rumbia • Penggunaan Internal Non-Komersial (appank159)</div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+/* =====================================================================
+   KONFIGURASI SUPABASE.
+   - Kosongkan SUPABASE_URL & SUPABASE_ANON_KEY untuk Mode Lokal (Browser).
+   - Isi keduanya dengan Project URL & Anon Key Supabase untuk Mode Online
+     Multi-Guru + Login Aman.
+   ===================================================================== */
+const CONFIG = {
+  SUPABASE_URL: "https://odjlystznfuincznkgrq.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_-3ymhFW3N6XfDDQzU7XNfw_y2n9QE9D"
+};
+const DEMO = !CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY;
+const AUTH_DOMAIN = "@smpn5rumbia.local";
+function toAuthEmail(u){
+  const clean = String(u || '').trim().toLowerCase().replace(/[^a-z0-9._-]/g, '');
+  return clean ? clean + AUTH_DOMAIN : '';
+}
+function fromAuthEmail(em){
+  return String(em || '').endsWith(AUTH_DOMAIN) ? String(em).slice(0, -AUTH_DOMAIN.length) : String(em || '');
+}
+
+const MAKS_KARAKTER = 100;
+
+/* ---------------- util ---------------- */
+function h(tag, props, ...kids){
+  const el = document.createElement(tag);
+  for (const [k,v] of Object.entries(props || {})){
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k.startsWith('aria-') && typeof v === 'boolean') el.setAttribute(k, String(v));
+    else if (v === true) el.setAttribute(k, '');
+    else if (v !== false && v != null) el.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()){
+    if (kid == null || kid === false) continue;
+    el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  }
+  return el;
+}
+const $ = (s) => document.querySelector(s);
+let toastTimer;
+function toast(text, err){
+  document.querySelectorAll('.toast').forEach(t => t.remove());
+  const t = h('div', {class: 'toast' + (err ? ' err' : ''), role: 'status'}, text);
+  document.body.append(t);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.remove(), err ? 6500 : 3200);
+}
+const LS = {
+  get(k, d){ try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast('Penyimpanan browser penuh. Gunakan fitur Cadangkan Data (.json).', true); return false; } }
+};
+function bufToB64(buf){
+  const b = new Uint8Array(buf); let s = '';
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+function b64ToBuf(b64){
+  const s = atob(b64); const b = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
+  return b.buffer;
+}
+const xmlEsc = (t) => String(t).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
+  .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const xmlUnesc = (t) => String(t).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&');
+const bersihkan = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+const normNama = (t) => bersihkan(t).toLowerCase().replace(/[.,]/g, '');
+const normKelas = (t) => bersihkan(t).toUpperCase().replace(/\s+/g, ' ');
+
+function idxToCol(n){
+  let s = '';
+  while (n > 0){ const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); }
+  return s;
+}
+function deteksiTingkat(namaKelas){
+  const s = normKelas(namaKelas);
+  if (/\b(IX|9)\b/.test(s) || /KELAS\s*9/.test(s)) return 9;
+  if (/\b(VIII|8)\b/.test(s) || /KELAS\s*8/.test(s)) return 8;
+  return 7;
+}
+
+/* ---------------- baca XML umum e-Rapor (.xlsx) ---------------- */
+function bacaSST(sst){
+  return [...sst.matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m =>
+    xmlUnesc([...m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map(x => x[1]).join('')));
+}
+async function bukaXlsx(buf){
+  if (!window.JSZip) throw new Error('Pustaka JSZip belum termuat. Periksa koneksi internet.');
+  let zip;
+  try { zip = await JSZip.loadAsync(buf); } catch { throw new Error('File bukan .xlsx yang valid.'); }
+  const fs = zip.file('xl/worksheets/sheet1.xml'), fss = zip.file('xl/sharedStrings.xml');
+  if (!fs || !fss) throw new Error('Struktur file tidak dikenali sebagai format dari e-Rapor.');
+  return { zip, sheet: await fs.async('string'), sst: await fss.async('string') };
+}
+function bacaSel(sheet, strings, ref){
+  const m = sheet.match(new RegExp('<c r="' + ref + '"([^>]*?)(?:/>|>([\\s\\S]*?)</c>)'));
+  if (!m) return '';
+  const attrs = m[1] || '', inner = m[2] || '';
+  const v = (inner.match(/<v>([\s\S]*?)<\/v>/) || [])[1];
+  if (v == null) return '';
+  if (/\bt="s"/.test(attrs)) return strings[+v] || '';
+  return v;
+}
+function setSel(xml, ref, isi){
+  const re = new RegExp('<c r="' + ref + '"([^>]*?)(?:/>|>[\\s\\S]*?</c>)');
+  if (!re.test(xml)) throw new Error('Sel ' + ref + ' tidak ada di template.');
+  return xml.replace(re, (all, attrs) => {
+    const s = (attrs.match(/\bs="(\d+)"/) || [])[1];
+    const st = s != null ? ' s="' + s + '"' : '';
+    if (isi == null) return '<c r="' + ref + '"' + st + '/>';
+    if (isi.num != null) return '<c r="' + ref + '"' + st + '><v>' + isi.num + '</v></c>';
+    return '<c r="' + ref + '"' + st + ' t="s"><v>' + isi.sst + '</v></c>';
+  });
+}
+
+/* ---------------- 1. TEMPLATE TP e-Rapor (.xlsx) ---------------- */
+const BARIS_AWAL_TP = 4;
+async function infoTemplateTP(buf){
+  const { sheet, sst } = await bukaXlsx(buf);
+  const strings = bacaSST(sst);
+  const judul = bacaSel(sheet, strings, 'A1');
+  if (!/^FORMAT IMPORT TP/i.test(judul)) throw new Error('Ini bukan template TP dari e-Rapor (judul "FORMAT IMPORT TP" tidak ditemukan).');
+  const kode = bacaSel(sheet, strings, 'C2');
+  if (!kode) throw new Error('Kode mapel (sel C2) tidak ditemukan di template.');
+  const nama = (judul.match(/FORMAT IMPORT TP\s+(.*?)\s*,?\s*JENJANG/i) || [])[1] || ('Mapel ' + kode);
+  const kapasitas = [...sheet.matchAll(/<c r="A(\d+)"[^>]*><v>\d+<\/v>/g)].filter(m => +m[1] >= BARIS_AWAL_TP).length;
+  return { kode: String(kode), nama: bersihkan(nama), kapasitas };
+}
+async function isiTemplateTP(buf, rows){
+  const info = await infoTemplateTP(buf);
+  if (rows.length > info.kapasitas) throw new Error('Template hanya memuat ' + info.kapasitas + ' TP, sedangkan ada ' + rows.length + '.');
+  const { zip, sheet, sst } = await bukaXlsx(buf);
+  let xml = sheet, n = +(sst.match(/uniqueCount="(\d+)"/) || [])[1];
+  if (!Number.isFinite(n)) n = bacaSST(sst).length;
+  const baru = [], cache = new Map();
+  const idx = (t) => {
+    if (cache.has(t)) return cache.get(t);
+    baru.push('<si><t xml:space="preserve">' + xmlEsc(t) + '</t></si>');
+    const i = n + baru.length - 1; cache.set(t, i); return i;
+  };
+  for (let i = 0; i < info.kapasitas; i++){
+    const r = BARIS_AWAL_TP + i, t = rows[i];
+    xml = setSel(xml, 'B' + r, t ? { num: t.tingkat } : null);
+    xml = setSel(xml, 'C' + r, t ? { sst: idx('D') } : null);
+    xml = setSel(xml, 'D' + r, t ? { num: t.semester } : null);
+    xml = setSel(xml, 'E' + r, t ? { sst: idx(t.teks) } : null);
+  }
+  let sst2 = sst.replace('</sst>', baru.join('') + '</sst>')
+    .replace(/uniqueCount="\d+"/, 'uniqueCount="' + (n + baru.length) + '"');
+  const cm = sst2.match(/\scount="(\d+)"/);
+  if (cm) sst2 = sst2.replace(/\scount="\d+"/, ' count="' + (+cm[1] + rows.length * 2) + '"');
+  zip.file('xl/worksheets/sheet1.xml', xml);
+  zip.file('xl/sharedStrings.xml', sst2);
+  return zip.generateAsync({ type: 'blob', compression: 'DEFLATE',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+
+/* ---------------- 2. MASTER ROMBEL & FORMAT NILAI e-Rapor (.xlsx) ---------------- */
+async function bacaMasterRombel(buf){
+  const { sheet, sst } = await bukaXlsx(buf);
+  const strings = bacaSST(sst);
+  const judul = bacaSel(sheet, strings, 'A1');
+  if (!/^FORMAT IMPORT NILAI RAPOR/i.test(judul)) {
+    throw new Error('File harus berupa Format Import Nilai dari e-Rapor (judul "FORMAT IMPORT NILAI RAPOR" tidak ditemukan).');
+  }
+  const kodeMapel = String(bacaSel(sheet, strings, 'D2') || '').trim();
+  const rombelId = String(bacaSel(sheet, strings, 'C2') || '').trim();
+  if (!rombelId) throw new Error('ID Rombel (sel C2) tidak ditemukan.');
+
+  const namaKelasMatch = judul.match(/,\s*KELAS\s+(.*)$/i);
+  const namaKelas = namaKelasMatch ? normKelas(namaKelasMatch[1]) : ('ROMBEL ' + rombelId.slice(0, 6));
+  const tingkat = deteksiTingkat(namaKelas);
+
+  const tpMetaAsal = [];
+  for (let c = 8; c <= 45; c++){
+    const col = idxToCol(c);
+    const label6 = bersihkan(bacaSel(sheet, strings, col + '6'));
+    if (label6 === 'TR' || !label6) break;
+    const uuid = bersihkan(bacaSel(sheet, strings, col + '4'));
+    const teks = bersihkan(bacaSel(sheet, strings, col + '5'));
+    tpMetaAsal.push({ col, uuid, kode: label6, teks });
+  }
+
+  const siswaList = [];
+  let semester = 1;
+  for (let r = 7; r <= 120; r++){
+    const noStr = bacaSel(sheet, strings, 'A' + r);
+    const nama = bersihkan(bacaSel(sheet, strings, 'F' + r));
+    if (!noStr || !nama || !/^\d+$/.test(String(noStr).trim())) break;
+    if (r === 7){
+      const semVal = +bacaSel(sheet, strings, 'D7');
+      if (semVal === 1 || semVal === 2) semester = semVal;
+    }
+    const anggotaId = bersihkan(bacaSel(sheet, strings, 'B' + r));
+    const pesertaId = bersihkan(bacaSel(sheet, strings, 'C' + r));
+    const nisn = bersihkan(bacaSel(sheet, strings, 'E' + r));
+    const nilaiRaw = bacaSel(sheet, strings, 'G' + r);
+    const nilai = nilaiRaw !== '' && !isNaN(+nilaiRaw) ? +nilaiRaw : '';
+    const tp = {};
+    for (const m of tpMetaAsal){
+      const v = bersihkan(bacaSel(sheet, strings, m.col + r)).toUpperCase();
+      tp[m.col] = (v === 'T' || v === 'R') ? v : '';
+    }
+    siswaList.push({ row: r, no: +noStr, anggotaId, pesertaId, nisn, nama, nilai, tp });
+  }
+  if (!siswaList.length) throw new Error('Daftar siswa mulai baris 7 tidak ditemukan.');
+
+  return { rombelId, namaKelas, tingkat, semester, kodeMapelAsal: kodeMapel, tpMetaAsal, siswaList };
+}
+
+/* ---------------- 3. PARSER REFERENSI ADMIN e-RAPOR (.xlsx) ---------------- */
+function bacaSheetRows(buf){
+  if (!window.XLSX) throw new Error('Pustaka SheetJS (XLSX) belum termuat. Periksa koneksi internet.');
+  const wb = XLSX.read(buf, { type: 'array' });
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  return XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+}
+
+function parseDaftarPembelajaran(buf){
+  const rows = bacaSheetRows(buf);
+  const hasil = [];
+  for (const r of rows){
+    const no = String(r[0] || '').trim();
+    if (!/^\d+$/.test(no)) continue;
+    const mapelNama = bersihkan(r[1]);
+    const tkRaw = bersihkan(r[2]);
+    const guruNama = bersihkan(r[3]);
+    if (!mapelNama || !tkRaw) continue;
+    const parts = tkRaw.split('/');
+    const tingkat = parts.length > 1 ? (+parts[0].trim() || deteksiTingkat(parts[1])) : deteksiTingkat(tkRaw);
+    const namaKelas = normKelas(parts.length > 1 ? parts[1] : tkRaw);
+    hasil.push({ mapelNama, tingkat, namaKelas, guruNama });
+  }
+  if (!hasil.length) throw new Error('Data pada file Daftar Pembelajaran tidak terbaca.');
+  return hasil;
+}
+
+function parseDaftarMapelSingkat(buf){
+  const rows = bacaSheetRows(buf);
+  const hasil = [];
+  for (const r of rows){
+    const no = String(r[0] || '').trim();
+    if (!/^\d+$/.test(no)) continue;
+    const nama = bersihkan(r[1]);
+    const singkat = bersihkan(r[2]);
+    if (nama) hasil.push({ nama, singkat });
+  }
+  if (!hasil.length) throw new Error('Data mata pelajaran tidak terbaca.');
+  return hasil;
+}
+
+function parseDaftarSiswaAktif(buf){
+  const rows = bacaSheetRows(buf);
+  const hasil = [];
+  for (const r of rows){
+    const no = String(r[0] || '').trim();
+    if (!/^\d+$/.test(no)) continue;
+    const nama = bersihkan(r[1]);
+    const nis = bersihkan(r[2]);
+    const nisn = bersihkan(r[3]);
+    const jk = bersihkan(r[4]);
+    const ttl = bersihkan(r[5]);
+    const agama = bersihkan(r[6]);
+    const tingkat = +r[7] || deteksiTingkat(r[8]);
+    const namaKelas = normKelas(r[8]);
+    if (nama && namaKelas) hasil.push({ no: +no, nama, nis, nisn, jk, ttl, agama, tingkat, namaKelas });
+  }
+  if (!hasil.length) throw new Error('Data siswa aktif tidak terbaca.');
+  return hasil;
+}
+
+function resolveTpMeta(mapel, rombel, tpMapel, khususMapel){
+  const tpCocok = tpMapel
+    .filter(t => t.tingkat === rombel.tingkat && t.semester === rombel.semester && bersihkan(t.teks))
+    .sort((a, b) => a.id - b.id);
+
+  const uuidByIndex = (khususMapel && khususMapel.tp_meta) || [];
+
+  if (tpCocok.length){
+    return tpCocok.map((t, idx) => {
+      const teksClean = bersihkan(t.teks);
+      const matchByText = uuidByIndex.find(u => normNama(u.teks) === normNama(teksClean));
+      const matchByPos = uuidByIndex[idx];
+      const uuid = (matchByText && matchByText.uuid) || (matchByPos && matchByPos.uuid) || ('tp-' + t.id);
+      return {
+        col: idxToCol(8 + idx),
+        uuid,
+        kode: 'TP.' + rombel.tingkat + rombel.semester + (idx + 1),
+        teks: teksClean
+      };
+    });
+  }
+  if (uuidByIndex.length){
+    return uuidByIndex;
+  }
+  return [];
+}
+
+async function eksporExcelNilaiMapel(bufMaster, mapel, rombel, tpMeta, nilaiMap){
+  const { zip, sheet, sst } = await bukaXlsx(bufMaster);
+  let xml = sheet, n = +(sst.match(/uniqueCount="(\d+)"/) || [])[1];
+  if (!Number.isFinite(n)) n = bacaSST(sst).length;
+  const baru = [], cache = new Map();
+  const idx = (t) => {
+    if (cache.has(t)) return cache.get(t);
+    baru.push('<si><t xml:space="preserve">' + xmlEsc(t) + '</t></si>');
+    const i = n + baru.length - 1; cache.set(t, i); return i;
+  };
+
+  if (!mapel.kode_erapor || String(mapel.kode_erapor).startsWith('TEMP_')){
+    throw new Error('Kode e-Rapor untuk mapel "' + mapel.nama + '" belum tersedia. Unggah Template TP e-Rapor untuk mapel ini terlebih dahulu.');
+  }
+
+  const judulBaru = 'FORMAT IMPORT NILAI RAPOR ' + mapel.nama.toUpperCase() + ', KELAS ' + rombel.nama_kelas;
+  xml = setSel(xml, 'A1', { sst: idx(judulBaru) });
+  xml = setSel(xml, 'D2', { num: +mapel.kode_erapor });
+
+  const jmlTP = tpMeta.length;
+  const colTR = idxToCol(8 + jmlTP);
+  const colOP = idxToCol(8 + jmlTP + 1);
+  const colNILAI = idxToCol(8 + jmlTP + 2);
+  const lastTpCol = idxToCol(8 + jmlTP - 1);
+
+  for (let i = 0; i < 32; i++){
+    const cIdx = 8 + i;
+    const col = idxToCol(cIdx);
+    if (!new RegExp('<c r="' + col + '6"').test(xml)) break;
+
+    if (i < jmlTP){
+      const m = tpMeta[i];
+      xml = setSel(xml, col + '4', { sst: idx(m.uuid || ('tp-' + (i + 1))) });
+      xml = setSel(xml, col + '5', { sst: idx(m.teks) });
+      xml = setSel(xml, col + '6', { sst: idx(m.kode) });
+    } else if (i === jmlTP){
+      xml = setSel(xml, col + '4', null);
+      xml = setSel(xml, col + '5', null);
+      xml = setSel(xml, col + '6', { sst: idx('TR') });
+    } else if (i === jmlTP + 1){
+      xml = setSel(xml, col + '4', null);
+      xml = setSel(xml, col + '5', null);
+      xml = setSel(xml, col + '6', { sst: idx('OP') });
+    } else if (i === jmlTP + 2){
+      xml = setSel(xml, col + '4', null);
+      xml = setSel(xml, col + '5', null);
+      xml = setSel(xml, col + '6', { sst: idx('NILAI') });
+    } else {
+      xml = setSel(xml, col + '4', null);
+      xml = setSel(xml, col + '5', null);
+      xml = setSel(xml, col + '6', null);
+    }
+  }
+
+  for (const s of rombel.siswa_list){
+    const rec = nilaiMap[s.pesertaId] || nilaiMap[s.nisn] || { nilai: '', tp: {} };
+    const valNilai = (rec.nilai !== '' && rec.nilai != null && !isNaN(+rec.nilai)) ? Math.round(+rec.nilai) : null;
+    xml = setSel(xml, 'G' + s.row, valNilai != null ? { num: valNilai } : null);
+
+    for (let i = 0; i < 32; i++){
+      const cIdx = 8 + i;
+      const col = idxToCol(cIdx);
+      if (!new RegExp('<c r="' + col + s.row + '"').test(xml)) break;
+
+      if (i < jmlTP){
+        const m = tpMeta[i];
+        const st = (rec.tp && (rec.tp[m.col] === 'T' || rec.tp[m.col] === 'R')) ? rec.tp[m.col] : null;
+        xml = setSel(xml, col + s.row, st ? { sst: idx(st) } : null);
+      } else if (i === jmlTP){
+        const fTR = 'COUNTIF(H' + s.row + ':' + lastTpCol + s.row + ',"R")';
+        xml = xml.replace(new RegExp('<c r="' + col + s.row + '"([^>]*?)(?:/>|>[\\s\\S]*?</c>)'), (all, attrs) => {
+          const st = (attrs.match(/\bs="(\d+)"/) || [])[1];
+          return '<c r="' + col + s.row + '"' + (st ? ' s="' + st + '"' : '') + '><f>' + fTR + '</f></c>';
+        });
+      } else if (i === jmlTP + 1){
+        const fOP = 'COUNTIF(H' + s.row + ':' + lastTpCol + s.row + ',"T")';
+        xml = xml.replace(new RegExp('<c r="' + col + s.row + '"([^>]*?)(?:/>|>[\\s\\S]*?</c>)'), (all, attrs) => {
+          const st = (attrs.match(/\bs="(\d+)"/) || [])[1];
+          return '<c r="' + col + s.row + '"' + (st ? ' s="' + st + '"' : '') + '><f>' + fOP + '</f></c>';
+        });
+      } else if (i === jmlTP + 2){
+        const fVal = 'IF(G' + s.row + '="","",IF(G' + s.row + '=100,IF(' + colTR + s.row + '&gt;0,"Tidak Valid",IF((' + colTR + s.row + '+' + colOP + s.row + ')&gt;0,"Valid","Tidak Valid")),IF(' + colTR + s.row + '=0,"Tidak Valid",IF((' + colTR + s.row + '+' + colOP + s.row + ')&gt;0,"Valid","Tidak Valid"))))';
+        xml = xml.replace(new RegExp('<c r="' + col + s.row + '"([^>]*?)(?:/>|>[\\s\\S]*?</c>)'), (all, attrs) => {
+          const st = (attrs.match(/\bs="(\d+)"/) || [])[1];
+          return '<c r="' + col + s.row + '"' + (st ? ' s="' + st + '"' : '') + ' t="str"><f>' + fVal + '</f></c>';
+        });
+      } else {
+        xml = setSel(xml, col + s.row, null);
+      }
+    }
+  }
+
+  let sst2 = sst;
+  if (baru.length){
+    sst2 = sst2.replace('</sst>', baru.join('') + '</sst>')
+      .replace(/uniqueCount="\d+"/, 'uniqueCount="' + (n + baru.length) + '"');
+    const cm = sst2.match(/\scount="(\d+)"/);
+    if (cm) sst2 = sst2.replace(/\scount="\d+"/, ' count="' + (+cm[1] + baru.length) + '"');
+  }
+  zip.file('xl/worksheets/sheet1.xml', xml);
+  zip.file('xl/sharedStrings.xml', sst2);
+  return zip.generateAsync({ type: 'blob', compression: 'DEFLATE',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+
+function cekValidasiSiswa(rec, tpMeta){
+  const n = rec ? rec.nilai : '';
+  if (n === '' || n == null || isNaN(+n)) return { ok: false, kosong: true, teks: 'Belum diisi' };
+  const num = +n;
+  if (!Number.isInteger(num) || num < 1 || num > 100) return { ok: false, teks: 'Nilai harus 1–100' };
+  if (!tpMeta.length) return { ok: false, teks: 'TP mapel ini belum ada' };
+  let jmlT = 0, jmlR = 0;
+  for (const m of tpMeta){
+    const v = rec.tp ? rec.tp[m.col] : '';
+    if (v === 'T') jmlT++;
+    else if (v === 'R') jmlR++;
+  }
+  if (jmlT + jmlR === 0) return { ok: false, teks: 'Pilih min. 1 TP (T/R)' };
+  if (num === 100 && jmlR > 0) return { ok: false, teks: 'Nilai 100 tidak boleh ada R' };
+  if (num < 100 && jmlR === 0) return { ok: false, teks: 'Nilai <100 wajib min. 1 R' };
+  return { ok: true, teks: 'Valid' };
+}
+
+/* ---------------- penyimpanan: DEMO (browser lokal) ---------------- */
+const demoStore = {
+  async sesi(){ return { id: 'demo', email: 'lokal@smpn5rumbia.sch.id' }; },
+  async profil(){ return { id: 'demo', nama: 'Operator Lokal', role: 'operator' }; },
+  async login(){}, async keluar(){},
+
+  _m(){ return LS.get('demo_mapel', []); },
+  async daftarMapel(){ return this._m().map(({ template_b64, ...m }) => m).sort((a, b) => a.nama.localeCompare(b.nama)); },
+  async simpanTemplate(buf, info){
+    const all = this._m();
+    let m = all.find(x => String(x.kode_erapor) === String(info.kode)) || all.find(x => normNama(x.nama) === normNama(info.nama));
+    if (!m){ m = { id: 'm' + info.kode, kode_erapor: info.kode, nama: info.nama, singkat: '' }; all.push(m); }
+    m.kode_erapor = info.kode;
+    m.nama = info.nama;
+    m.template_b64 = bufToB64(buf);
+    if (!LS.set('demo_mapel', all)) throw new Error('Gagal menyimpan template di browser.');
+    return m.id;
+  },
+  async upsertMapelReferensi(list){
+    const all = this._m();
+    for (const item of list){
+      let m = all.find(x => normNama(x.nama) === normNama(item.nama));
+      if (!m){
+        m = { id: 'm_' + normNama(item.nama).replace(/[^a-z0-9]/g, '_'), kode_erapor: 'TEMP_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), nama: item.nama, singkat: item.singkat || '' };
+        all.push(m);
+      } else if (item.singkat) {
+        m.singkat = item.singkat;
+      }
+    }
+    LS.set('demo_mapel', all);
+  },
+  async ambilTemplate(mapel){ const m = this._m().find(x => x.id === mapel.id); if (!m || !m.template_b64) throw new Error('Template TP e-Rapor untuk mapel ini belum diunggah.'); return b64ToBuf(m.template_b64); },
+
+  _t(){ return LS.get('demo_tp', []); },
+  async daftarTP(mapelId){ return this._t().filter(t => t.mapel_id === mapelId); },
+  async tambahTP(mapelId, tingkat, semester){
+    const all = this._t(); const id = (LS.get('demo_seq', 0) || 0) + 1; LS.set('demo_seq', id);
+    const t = { id, mapel_id: mapelId, tingkat, semester, teks: '' }; all.push(t); LS.set('demo_tp', all); return t;
+  },
+  async ubahTP(t){ const all = this._t(); const i = all.findIndex(x => x.id === t.id);
+    if (i >= 0){ all[i] = { id: t.id, mapel_id: t.mapel_id, tingkat: t.tingkat, semester: t.semester, teks: t.teks }; LS.set('demo_tp', all); } },
+  async hapusTP(id){ LS.set('demo_tp', this._t().filter(t => t.id !== id)); },
+
+  _r(){ return LS.get('demo_rombel', []); },
+  async daftarRombel(){ return this._r().map(({ template_b64, ...r }) => r).sort((a, b) => a.tingkat - b.tingkat || a.nama_kelas.localeCompare(b.nama_kelas)); },
+  async simpanMasterRombel(buf, info){
+    const all = this._r();
+    const key = info.rombelId + '_s' + info.semester;
+    let r = all.find(x => x.id === key);
+    if (!r){ r = { id: key, rombel_id: info.rombelId, semester: info.semester }; all.push(r); }
+    r.nama_kelas = info.namaKelas;
+    r.tingkat = info.tingkat;
+    r.siswa_list = info.siswaList.map(({ nilai, tp, ...s }) => s);
+    r.template_b64 = bufToB64(buf);
+    if (!LS.set('demo_rombel', all)) throw new Error('Gagal menyimpan data kelas di browser.');
+
+    const mapelCocok = this._m().find(m => String(m.kode_erapor) === String(info.kodeMapelAsal));
+    if (mapelCocok && info.tpMetaAsal.length){
+      const existing = await this.ambilNilaiMapelRombel(mapelCocok.id, key);
+      const nilaiMap = existing.nilai_map || {};
+      for (const s of info.siswaList){
+        if (!nilaiMap[s.pesertaId] && (s.nilai !== '' || Object.values(s.tp).some(Boolean))){
+          nilaiMap[s.pesertaId] = { nilai: s.nilai, tp: s.tp };
+        }
+      }
+      await this.simpanNilaiMapelRombel(mapelCocok.id, key, nilaiMap, info.tpMetaAsal);
+    }
+    return key;
+  },
+  async hapusRombel(id){
+    LS.set('demo_rombel', this._r().filter(r => r.id !== id));
+    LS.set('demo_nilai_mapel', this._nm().filter(n => n.rombel_key !== id));
+  },
+  async ambilTemplateRombel(rombelKey){
+    const r = this._r().find(x => x.id === rombelKey);
+    if (!r || !r.template_b64) throw new Error('Kerangka file Excel kelas tidak ditemukan.');
+    return b64ToBuf(r.template_b64);
+  },
+
+  _nm(){ return LS.get('demo_nilai_mapel', []); },
+  async ambilNilaiMapelRombel(mapelId, rombelKey){
+    return this._nm().find(x => x.mapel_id === mapelId && x.rombel_key === rombelKey) || { mapel_id: mapelId, rombel_key: rombelKey, nilai_map: {}, tp_meta: null };
+  },
+  async simpanNilaiMapelRombel(mapelId, rombelKey, nilaiMap, tpMeta){
+    const all = this._nm();
+    let rec = all.find(x => x.mapel_id === mapelId && x.rombel_key === rombelKey);
+    if (!rec){ rec = { mapel_id: mapelId, rombel_key: rombelKey, nilai_map: {}, tp_meta: null }; all.push(rec); }
+    rec.nilai_map = nilaiMap;
+    if (tpMeta !== undefined) rec.tp_meta = tpMeta;
+    LS.set('demo_nilai_mapel', all);
+  },
+
+  _pb(){ return LS.get('demo_pembelajaran', []); },
+  async daftarPembelajaran(){ return this._pb(); },
+  async simpanPembelajaran(rows){ LS.set('demo_pembelajaran', rows); },
+
+  _sr(){ return LS.get('demo_siswa_ref', []); },
+  async daftarSiswaRef(){ return this._sr(); },
+  async simpanSiswaRef(rows){ LS.set('demo_siswa_ref', rows); },
+
+  /* Backup & Restore penuh seluruh isi database (termasuk template b64) */
+  async eksporBackup(){
+    return {
+      versi: 4,
+      waktu: new Date().toISOString(),
+      mapel: this._m(),
+      tp: this._t(),
+      seq: LS.get('demo_seq', 0),
+      rombel: this._r(),
+      nilai_mapel: this._nm(),
+      pembelajaran: this._pb(),
+      siswa_ref: this._sr()
+    };
+  },
+  async daftarAkun(){ return [{ id: 'demo', nama: 'Operator Lokal', role: 'operator' }]; },
+  async buatAkunBaru(){ throw new Error('Pembuatan akun hanya aktif setelah terhubung ke Supabase online.'); },
+  async ubahRoleAkun(){},
+  async imporBackup(data){
+    if (!data || !Array.isArray(data.mapel)) throw new Error('File cadangan (.json) tidak valid.');
+    LS.set('demo_mapel', data.mapel || []);
+    LS.set('demo_tp', data.tp || []);
+    LS.set('demo_seq', data.seq || (data.tp ? data.tp.length + 10 : 10));
+    LS.set('demo_rombel', data.rombel || []);
+    LS.set('demo_nilai_mapel', data.nilai_mapel || []);
+    LS.set('demo_pembelajaran', data.pembelajaran || []);
+    LS.set('demo_siswa_ref', data.siswa_ref || []);
+  }
+};
+
+/* ---------------- penyimpanan: SUPABASE (Online Multi-Guru) ---------------- */
+let sb;
+const supaStore = {
+  async sesi(){ const { data } = await sb.auth.getSession(); return data.session ? data.session.user : null; },
+  async profil(uid){
+    const { data, error } = await sb.from('profil').select('id,nama,role').eq('id', uid).maybeSingle();
+    if (error) throw error;
+    return data || { id: uid, nama: 'Guru Mapel', role: 'guru' };
+  },
+  async login(username, sandi){
+    const email = username.includes('@') ? username.trim() : toAuthEmail(username);
+    if (!email) throw new Error('Username wajib diisi.');
+    const { error } = await sb.auth.signInWithPassword({ email, password: sandi });
+    if (error) throw new Error(error.message === 'Invalid login credentials' ? 'Username atau kata sandi salah.' : error.message);
+  },
+  async keluar(){ await sb.auth.signOut(); },
+  async daftarMapel(){
+    const { data, error } = await sb.from('mapel').select('id,kode_erapor,nama,singkat,template_path').order('nama');
+    if (error) throw error; return data;
+  },
+  async simpanTemplate(buf, info){
+    const path = info.kode + '.xlsx';
+    const { error: e1 } = await sb.storage.from('template-tp').upload(path, new Blob([buf]), {
+      upsert: true, contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    if (e1) throw e1;
+
+    // Cek apakah mapel dengan nama sama sudah ada (dari impor Daftar Pembelajaran sebelumnya)
+    const existing = await this.daftarMapel();
+    const byNama = existing.find(x => normNama(x.nama) === normNama(info.nama) && String(x.kode_erapor).startsWith('TEMP_'));
+    if (byNama){
+      const { error } = await sb.from('mapel')
+        .update({ kode_erapor: info.kode, nama: info.nama, template_path: path })
+        .eq('id', byNama.id);
+      if (error) throw error;
+      return byNama.id;
+    }
+
+    const { data, error } = await sb.from('mapel')
+      .upsert({ kode_erapor: info.kode, nama: info.nama, template_path: path }, { onConflict: 'kode_erapor' })
+      .select('id').single();
+    if (error) throw error; return data.id;
+  },
+  async upsertMapelReferensi(list){
+    const existing = await this.daftarMapel();
+    for (const item of list){
+      const found = existing.find(x => normNama(x.nama) === normNama(item.nama));
+      if (!found){
+        await sb.from('mapel').insert({
+          kode_erapor: 'TEMP_' + Math.random().toString(36).slice(2, 10).toUpperCase(),
+          nama: item.nama,
+          singkat: item.singkat || ''
+        });
+      } else if (item.singkat && found.singkat !== item.singkat){
+        await sb.from('mapel').update({ singkat: item.singkat }).eq('id', found.id);
+      }
+    }
+  },
+  async ambilTemplate(mapel){
+    if (!mapel.template_path) throw new Error('Template TP e-Rapor untuk mapel ini belum diunggah operator.');
+    const { data, error } = await sb.storage.from('template-tp').download(mapel.template_path);
+    if (error) throw error; return data.arrayBuffer();
+  },
+  async daftarTP(mapelId){
+    const { data, error } = await sb.from('tp').select('id,mapel_id,tingkat,semester,teks').eq('mapel_id', mapelId).order('id');
+    if (error) throw error; return data;
+  },
+  async tambahTP(mapelId, tingkat, semester){
+    const { data, error } = await sb.from('tp').insert({ mapel_id: mapelId, tingkat, semester, teks: '' })
+      .select('id,mapel_id,tingkat,semester,teks').single();
+    if (error) throw error; return data;
+  },
+  async ubahTP(t){
+    const { error } = await sb.from('tp').update({ tingkat: t.tingkat, semester: t.semester, teks: t.teks }).eq('id', t.id);
+    if (error) throw error;
+  },
+  async hapusTP(id){ const { error } = await sb.from('tp').delete().eq('id', id); if (error) throw error; },
+
+  async daftarRombel(){
+    const { data, error } = await sb.from('rombel_master')
+      .select('id,rombel_id,nama_kelas,tingkat,semester,template_path,siswa_list')
+      .order('tingkat').order('nama_kelas');
+    if (error) throw error; return data;
+  },
+  async simpanMasterRombel(buf, info){
+    const key = info.rombelId + '_s' + info.semester;
+    const path = key + '.xlsx';
+    const { error: e1 } = await sb.storage.from('template-nilai').upload(path, new Blob([buf]), {
+      upsert: true, contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    if (e1) throw e1;
+    const siswaClean = info.siswaList.map(({ nilai, tp, ...s }) => s);
+    const { error } = await sb.from('rombel_master')
+      .upsert({
+        id: key,
+        rombel_id: info.rombelId,
+        nama_kelas: info.namaKelas,
+        tingkat: info.tingkat,
+        semester: info.semester,
+        template_path: path,
+        siswa_list: siswaClean
+      }, { onConflict: 'id' });
+    if (error) throw error;
+
+    const mapels = await this.daftarMapel();
+    const mapelCocok = mapels.find(m => String(m.kode_erapor) === String(info.kodeMapelAsal));
+    if (mapelCocok && info.tpMetaAsal.length){
+      const existing = await this.ambilNilaiMapelRombel(mapelCocok.id, key);
+      const nilaiMap = existing.nilai_map || {};
+      for (const s of info.siswaList){
+        if (!nilaiMap[s.pesertaId] && (s.nilai !== '' || Object.values(s.tp).some(Boolean))){
+          nilaiMap[s.pesertaId] = { nilai: s.nilai, tp: s.tp };
+        }
+      }
+      await this.simpanNilaiMapelRombel(mapelCocok.id, key, nilaiMap, info.tpMetaAsal);
+    }
+    return key;
+  },
+  async hapusRombel(id){
+    const { error } = await sb.from('rombel_master').delete().eq('id', id);
+    if (error) throw error;
+  },
+  async ambilTemplateRombel(rombelKey){
+    const { data, error } = await sb.storage.from('template-nilai').download(rombelKey + '.xlsx');
+    if (error) throw error; return data.arrayBuffer();
+  },
+  async ambilNilaiMapelRombel(mapelId, rombelKey){
+    const { data, error } = await sb.from('nilai_mapel')
+      .select('mapel_id,rombel_key,nilai_map,tp_meta')
+      .eq('mapel_id', mapelId).eq('rombel_key', rombelKey).maybeSingle();
+    if (error) throw error;
+    return data || { mapel_id: mapelId, rombel_key: rombelKey, nilai_map: {}, tp_meta: null };
+  },
+  /* Simpan nilai secara aman (merge dengan data terbaru di server agar pengerjaan bersamaan tidak saling menimpa) */
+  async simpanNilaiMapelRombel(mapelId, rombelKey, nilaiMapLokal, tpMeta){
+    const terbaru = await this.ambilNilaiMapelRombel(mapelId, rombelKey);
+    const merged = Object.assign({}, terbaru.nilai_map || {}, nilaiMapLokal || {});
+    const payload = {
+      mapel_id: mapelId,
+      rombel_key: rombelKey,
+      nilai_map: merged,
+      diubah_pada: new Date().toISOString()
+    };
+    if (tpMeta !== undefined) payload.tp_meta = tpMeta;
+    const { error } = await sb.from('nilai_mapel').upsert(payload, { onConflict: 'mapel_id,rombel_key' });
+    if (error) throw error;
+  },
+
+  async daftarPembelajaran(){
+    const { data, error } = await sb.from('pembelajaran_ref').select('id,mapel_nama,tingkat,nama_kelas,guru_nama').order('tingkat').order('nama_kelas');
+    if (error) throw error; return data;
+  },
+  async simpanPembelajaran(rows){
+    await sb.from('pembelajaran_ref').delete().neq('id', 0);
+    if (rows.length){
+      const { error } = await sb.from('pembelajaran_ref').insert(rows.map(r => ({
+        mapel_nama: r.mapelNama, tingkat: r.tingkat, nama_kelas: r.namaKelas, guru_nama: r.guruNama
+      })));
+      if (error) throw error;
+    }
+  },
+  async daftarSiswaRef(){
+    const { data, error } = await sb.from('siswa_ref').select('id,nama,nis,nisn,jk,tingkat,nama_kelas').order('tingkat').order('nama_kelas').order('nama');
+    if (error) throw error; return data;
+  },
+  async simpanSiswaRef(rows){
+    await sb.from('siswa_ref').delete().neq('id', 0);
+    if (rows.length){
+      const { error } = await sb.from('siswa_ref').insert(rows.map(r => ({
+        nama: r.nama, nis: r.nis, nisn: r.nisn, jk: r.jk, tingkat: r.tingkat, nama_kelas: r.namaKelas
+      })));
+      if (error) throw error;
+    }
+  },
+
+  async daftarAkun(){
+    const { data, error } = await sb.from('profil').select('id,username,nama,role').order('role').order('nama');
+    if (error) throw error;
+    return data || [];
+  },
+  async buatAkunBaru(username, sandi, nama, role){
+    const cleanUser = String(username || '').trim().toLowerCase().replace(/[^a-z0-9._-]/g, '');
+    if (!cleanUser || !sandi || sandi.length < 6) throw new Error('Username wajib diisi (huruf/angka tanpa spasi) dan kata sandi minimal 6 karakter.');
+    const email = toAuthEmail(cleanUser);
+    const tempClient = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+    });
+    const { data, error } = await tempClient.auth.signUp({
+      email,
+      password: sandi,
+      options: { data: { nama: bersihkan(nama) || 'Guru SMPN Satap 5 Rumbia', username: cleanUser } }
+    });
+    if (error) throw new Error(error.message);
+    if (!data || !data.user) throw new Error('Gagal membuat akun. Pastikan pendaftaran di Supabase aktif.');
+    await sb.from('profil').update({
+      username: cleanUser,
+      role: role === 'operator' ? 'operator' : 'guru',
+      nama: bersihkan(nama) || (role === 'operator' ? 'Operator Sekolah' : 'Guru Mapel SMPN 5 Rumbia')
+    }).eq('id', data.user.id);
+    return data.user;
+  },
+  async ubahRoleAkun(uid, role){
+    const { error } = await sb.from('profil').update({ role }).eq('id', uid);
+    if (error) throw error;
+  },
+  async eksporBackup(){
+    const [mapel, rombel, pembelajaran, siswa_ref] = await Promise.all([
+      this.daftarMapel(), this.daftarRombel(), this.daftarPembelajaran(), this.daftarSiswaRef()
+    ]);
+    const { data: tp } = await sb.from('tp').select('id,mapel_id,tingkat,semester,teks').order('id');
+    const { data: nilai_mapel } = await sb.from('nilai_mapel').select('mapel_id,rombel_key,nilai_map,tp_meta');
+    return { versi: 4, waktu: new Date().toISOString(), mapel, tp: tp || [], rombel, nilai_mapel: nilai_mapel || [], pembelajaran, siswa_ref };
+  },
+  async imporBackup(data){
+    if (!data || !Array.isArray(data.mapel)) throw new Error('File cadangan (.json) tidak valid.');
+    // Migrasi data lokal (termasuk template Excel & TP & nilai yang sudah diinput) ke Supabase!
+    const mapelIdMap = new Map();
+    for (const m of data.mapel){
+      let newId;
+      if (m.template_b64){
+        newId = await this.simpanTemplate(b64ToBuf(m.template_b64), { kode: m.kode_erapor, nama: m.nama });
+        if (m.singkat) await sb.from('mapel').update({ singkat: m.singkat }).eq('id', newId);
+      } else {
+        await this.upsertMapelReferensi([{ nama: m.nama, singkat: m.singkat }]);
+        const allM = await this.daftarMapel();
+        const found = allM.find(x => normNama(x.nama) === normNama(m.nama));
+        newId = found ? found.id : null;
+      }
+      if (newId) mapelIdMap.set(m.id, newId);
+    }
+
+    if (Array.isArray(data.pembelajaran) && data.pembelajaran.length){
+      await this.simpanPembelajaran(data.pembelajaran.map(p => ({
+        mapelNama: p.mapel_nama || p.mapelNama,
+        tingkat: p.tingkat,
+        namaKelas: p.nama_kelas || p.namaKelas,
+        guruNama: p.guru_nama || p.guruNama
+      })));
+    }
+    if (Array.isArray(data.siswa_ref) && data.siswa_ref.length){
+      await this.simpanSiswaRef(data.siswa_ref.map(s => ({
+        nama: s.nama, nis: s.nis, nisn: s.nisn, jk: s.jk, tingkat: s.tingkat, namaKelas: s.nama_kelas || s.namaKelas
+      })));
+    }
+    for (const r of (data.rombel || [])){
+      if (r.template_b64){
+        const info = await bacaMasterRombel(b64ToBuf(r.template_b64));
+        await this.simpanMasterRombel(b64ToBuf(r.template_b64), info);
+      }
+    }
+    for (const t of (data.tp || [])){
+      const targetMapelId = mapelIdMap.get(t.mapel_id);
+      if (targetMapelId && bersihkan(t.teks)){
+        await sb.from('tp').insert({ mapel_id: targetMapelId, tingkat: t.tingkat, semester: t.semester, teks: bersihkan(t.teks) });
+      }
+    }
+    for (const nm of (data.nilai_mapel || [])){
+      const targetMapelId = mapelIdMap.get(nm.mapel_id);
+      if (targetMapelId && nm.rombel_key){
+        await this.simpanNilaiMapelRombel(targetMapelId, nm.rombel_key, nm.nilai_map || {}, nm.tp_meta);
+      }
+    }
+  }
+};
+let store = DEMO ? demoStore : supaStore;
+
+/* ---------------- status aplikasi ---------------- */
+const S = {
+  user: null, profil: null, mapel: [], mapelId: null,
+  tp: [], fTingkat: 0, fSem: 0,
+  rombelList: [], rombelKey: null, nilaiAktif: null,
+  pembelajaran: [], siswaRef: [],
+  tab: 'tp', status: '', statusErr: false
+};
+const mapelAktif = () => S.mapel.find(m => m.id === S.mapelId);
+const rombelAktif = () => S.rombelList.find(r => r.id === S.rombelKey);
+const jml = (n) => n + ' TP';
+
+function cariGuruPengampu(mapelNama, namaKelas){
+  const item = S.pembelajaran.find(p =>
+    normNama(p.mapel_nama || p.mapelNama) === normNama(mapelNama) &&
+    normKelas(p.nama_kelas || p.namaKelas) === normKelas(namaKelas)
+  );
+  return item ? (item.guru_nama || item.guruNama) : '';
+}
+
+function rombelRelevanUntukMapel(mapel){
+  if (!S.pembelajaran.length) return S.rombelList;
+  const kelasSet = new Set(
+    S.pembelajaran
+      .filter(p => normNama(p.mapel_nama || p.mapelNama) === normNama(mapel.nama))
+      .map(p => normKelas(p.nama_kelas || p.namaKelas))
+  );
+  if (!kelasSet.size) return S.rombelList;
+  const filtered = S.rombelList.filter(r => kelasSet.has(normKelas(r.nama_kelas)));
+  return filtered.length ? filtered : S.rombelList;
+}
+
+function setStatus(teks, err, ok){
+  S.status = teks; S.statusErr = !!err;
+  const el = $('#status');
+  if (el){
+    el.textContent = teks;
+    el.className = 'status' + (err ? ' err' : (ok ? ' ok' : ''));
+  }
+}
+async function aman(fn, pesan){
+  S.status = ''; setStatus('');
+  try { return await fn(); }
+  catch (e){ console.error(e); toast((pesan ? pesan + ' ' : '') + (e.message || e), true); setStatus('Gagal: ' + (e.message || e), true); }
+}
+
+/* ---------------- tampilan ---------------- */
+function tampilBanner(){
+  const b = $('#banner'); b.replaceChildren();
+  if (DEMO){
+    b.append(h('div', { class: 'banner' }, h('div', { class: 'wrap' },
+      h('span', {}, 'MODE LOKAL (PERANGKAT INI): Riwayat isian tersimpan permanen di browser ini. Gunakan tombol Cadangkan (.json) sebelum pindah ke mode online.'),
+      h('button', { class: 'sm', onclick: unduhBackup }, 'Cadangkan Semua Data (.json)'))));
+  }
+}
+function tampilUser(){
+  const box = $('#userbox'); box.replaceChildren();
+  if (!S.user) return;
+  const isOp = S.profil.role === 'operator';
+  box.append(
+    h('span', { class: 'badge ' + (isOp ? 'role-op' : 'tag') }, isOp ? 'Operator / Admin' : 'Akun Guru Bersama'),
+    h('span', { class: 'status' }, S.profil.nama)
+  );
+  if (!DEMO){
+    box.append(h('button', { class: 'sm ghost danger', onclick: async () => { await store.keluar(); location.reload(); } }, 'Keluar'));
+  }
+}
+function tampilLogin(pesan){
+  const app = $('#app'); app.replaceChildren();
+  const uname = h('input', { type: 'text', id: 'em', autocomplete: 'username', placeholder: 'contoh: guru atau operator', required: true });
+  const sandi = h('input', { type: 'password', id: 'pw', autocomplete: 'current-password', placeholder: 'Masukkan kata sandi', required: true });
+  const err = h('p', { class: 'msg err', hidden: !pesan }, pesan || '');
+  const form = h('form', { class: 'card login', onsubmit: async (e) => {
+    e.preventDefault();
+    const btn = form.querySelector('button[type=submit]');
+    btn.disabled = true; btn.textContent = 'Memeriksa akun…';
+    try { await store.login(uname.value.trim(), sandi.value); await mulai(); }
+    catch (x){ err.hidden = false; err.textContent = x.message; btn.disabled = false; btn.textContent = 'Masuk ke Aplikasi'; }
+  } },
+    h('div', { class: 'login-head' },
+      h('div', { class: 'brand-icon' }, 'eR'),
+      h('h2', {}, 'Masuk ke Sistem e-Rapor'),
+      h('p', {}, 'Gunakan username Guru Bersama atau Operator Sekolah')
+    ),
+    err,
+    h('label', { class: 'f', for: 'em' }, 'Username'), uname,
+    h('div', { style: 'height:12px' }),
+    h('label', { class: 'f', for: 'pw' }, 'Kata Sandi'), sandi,
+    h('div', { style: 'height:18px' }),
+    h('button', { class: 'primary', type: 'submit', style: 'width:100%;padding:10px' }, 'Masuk ke Aplikasi'),
+    h('p', { class: 'hint', style: 'text-align:center;margin-top:14px' }, 'Seluruh guru dapat login bersamaan memakai username Guru Bersama dari perangkat masing-masing.'));
+  app.append(h('div', { class: 'login-wrap' }, form));
+}
+
+/* Backup & Restore JSON */
+async function unduhBackup(){
+  await aman(async () => {
+    const data = await store.eksporBackup();
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const tgl = new Date().toISOString().slice(0, 10);
+    const a = h('a', { href: URL.createObjectURL(blob), download: 'backup_erapor_5rumbia_' + tgl + '.json' });
+    document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    toast('Cadangan data lengkap (.json) berhasil diunduh.');
+  }, 'Gagal mencadangkan:');
+}
+
+function unggahBackup(){
+  const inp = h('input', {
+    type: 'file', accept: '.json', hidden: true,
+    onchange: async () => {
+      const f = inp.files && inp.files[0]; inp.remove();
+      if (!f) return;
+      await aman(async () => {
+        const teks = await f.text();
+        const data = JSON.parse(teks);
+        await store.imporBackup(data);
+        toast('Seluruh data cadangan berhasil dipulihkan!');
+        await mulai();
+      }, 'Gagal memulihkan cadangan:');
+    }
+  });
+  document.body.append(inp); inp.click();
+}
+
+/* Unggah banyak Template TP sekaligus */
+async function unggahBanyakTemplateTP(files){
+  await aman(async () => {
+    let sukses = 0, lastId = S.mapelId;
+    for (const file of files){
+      const buf = await file.arrayBuffer();
+      const info = await infoTemplateTP(buf);
+      lastId = await store.simpanTemplate(buf, info);
+      sukses++;
+    }
+    S.mapel = await store.daftarMapel();
+    if (lastId) S.mapelId = lastId;
+    toast(sukses + ' template TP e-Rapor berhasil tersimpan.');
+    await muatKonteks(); render();
+  }, 'Template TP ditolak:');
+}
+
+/* Unggah banyak Format Nilai kelas */
+async function unggahBanyakMasterKelas(files){
+  await aman(async () => {
+    let sukses = 0, lastKey = S.rombelKey;
+    for (const file of files){
+      const buf = await file.arrayBuffer();
+      const info = await bacaMasterRombel(buf);
+      lastKey = await store.simpanMasterRombel(buf, info);
+      sukses++;
+    }
+    S.rombelList = await store.daftarRombel();
+    if (lastKey) S.rombelKey = lastKey;
+    await muatNilaiAktif();
+    toast(sukses + ' data kelas & siswa berhasil dimuat (berlaku untuk semua mapel).');
+    render();
+  }, 'File kelas ditolak:');
+}
+
+/* Unggah file referensi e-Rapor */
+async function unggahReferensiSekolah(file){
+  await aman(async () => {
+    const buf = await file.arrayBuffer();
+    const rows = bacaSheetRows(buf);
+    const header0 = String((rows[0] && rows[0][0]) || '').toLowerCase();
+
+    if (header0.includes('pembelajaran')){
+      const parsed = parseDaftarPembelajaran(buf);
+      await store.simpanPembelajaran(parsed);
+      const unikMapel = [...new Set(parsed.map(x => x.mapelNama))].map(nama => ({ nama }));
+      await store.upsertMapelReferensi(unikMapel);
+      S.pembelajaran = await store.daftarPembelajaran();
+      S.mapel = await store.daftarMapel();
+      if (!S.mapelId && S.mapel.length) S.mapelId = S.mapel[0].id;
+      toast('Daftar Pembelajaran dimuat: ' + parsed.length + ' rombel-mapel dari ' + unikMapel.length + ' mata pelajaran.');
+    } else if (header0.includes('siswa')){
+      const parsed = parseDaftarSiswaAktif(buf);
+      await store.simpanSiswaRef(parsed);
+      S.siswaRef = await store.daftarSiswaRef();
+      toast('Daftar Siswa Aktif dimuat: ' + parsed.length + ' siswa.');
+    } else if (header0.includes('guru') || (rows[1] && String(rows[1][2] || '').toLowerCase().includes('singkat'))){
+      const parsed = parseDaftarMapelSingkat(buf);
+      await store.upsertMapelReferensi(parsed);
+      S.mapel = await store.daftarMapel();
+      if (!S.mapelId && S.mapel.length) S.mapelId = S.mapel[0].id;
+      toast('Referensi ' + parsed.length + ' mata pelajaran & singkatan berhasil dimuat.');
+    } else {
+      throw new Error('Format file referensi tidak dikenali. Gunakan Daftar Pembelajaran.xlsx, Daftar Guru Aktif (2).xlsx, atau Daftar Siswa Aktif.xlsx.');
+    }
+    await muatKonteks(); render();
+  }, 'Impor referensi gagal:');
+}
+
+async function muatKonteks(){
+  S.rombelList = await store.daftarRombel();
+  const rel = mapelAktif() ? rombelRelevanUntukMapel(mapelAktif()) : S.rombelList;
+  if (!rel.some(r => r.id === S.rombelKey)){
+    S.rombelKey = rel.length ? rel[0].id : (S.rombelList.length ? S.rombelList[0].id : null);
+  }
+  S.tp = S.mapelId ? await store.daftarTP(S.mapelId) : [];
+  await muatNilaiAktif();
+}
+
+async function muatNilaiAktif(){
+  if (!S.mapelId || !S.rombelKey){ S.nilaiAktif = null; return; }
+  S.nilaiAktif = await store.ambilNilaiMapelRombel(S.mapelId, S.rombelKey);
+}
+
+function pilihFileTunggal(onFile){
+  const inp = h('input', {
+    type: 'file', accept: '.xlsx,.xls', hidden: true,
+    onchange: () => { if (inp.files && inp.files[0]) onFile(inp.files[0]); inp.remove(); }
+  });
+  document.body.append(inp); inp.click();
+}
+
+function pilihBanyakFile(onFiles){
+  const inp = h('input', {
+    type: 'file', accept: '.xlsx', multiple: true, hidden: true,
+    onchange: () => { if (inp.files && inp.files.length) onFiles([...inp.files]); inp.remove(); }
+  });
+  document.body.append(inp); inp.click();
+}
+
+function render(){
+  tampilUser();
+  const app = $('#app'); app.replaceChildren();
+  const operator = S.profil.role === 'operator';
+
+  const tabs = h('div', { class: 'tabs', role: 'tablist' },
+    h('button', { role: 'tab', 'aria-selected': S.tab === 'tp', onclick: () => { S.tab = 'tp'; render(); } }, '1. Input Tujuan Pembelajaran (TP)'),
+    h('button', { role: 'tab', 'aria-selected': S.tab === 'nilai', onclick: () => { S.tab = 'nilai'; render(); } }, '2. Input Nilai Rapor'),
+    operator ? h('button', { role: 'tab', 'aria-selected': S.tab === 'atur', onclick: () => { S.tab = 'atur'; render(); } }, 'Data Master & Cadangan') : null);
+  app.append(tabs);
+  if (S.tab === 'atur' && operator) return renderAtur(app);
+
+  if (!S.mapel.length){
+    app.append(h('div', { class: 'card empty' },
+      h('p', {}, operator ? 'Belum ada mata pelajaran. Unggah template TP dari e-Rapor atau pulihkan dari file cadangan (.json).' : 'Belum ada data mata pelajaran. Hubungi operator sekolah.'),
+      operator ? h('div', { class: 'row', style: 'justify-content:center;margin-top:12px' },
+        h('button', { class: 'primary', onclick: () => pilihBanyakFile(unggahBanyakTemplateTP) }, 'Unggah Template TP (Multi-File)'),
+        h('button', { onclick: unggahBackup }, 'Pulihkan Cadangan (.json)')
+      ) : null));
+    return;
+  }
+
+  const pilihMapel = h('select', { id: 'mapel', onchange: async (e) => {
+    S.mapelId = e.target.value; S.fTingkat = 0; S.fSem = 0;
+    await aman(muatKonteks); render();
+  } }, S.mapel.map(x => h('option', { value: x.id, selected: x.id === S.mapelId },
+    x.nama + (x.singkat ? ' (' + x.singkat + ')' : '') + (String(x.kode_erapor || '').startsWith('TEMP_') ? ' [Belum ada Template TP]' : '')
+  )));
+
+  const mAktif = mapelAktif();
+  const belumAdaTemplateTP = mAktif && String(mAktif.kode_erapor || '').startsWith('TEMP_');
+
+  app.append(h('div', { class: 'card' },
+    h('div', { class: 'row' },
+      h('div', { class: 'grow' }, h('label', { class: 'f', for: 'mapel' }, 'Pilih Mata Pelajaran'), pilihMapel),
+      operator ? h('button', { onclick: () => pilihBanyakFile(unggahBanyakTemplateTP), style: 'margin-top:18px' }, '+ Unggah Template TP (.xlsx)') : null,
+      h('button', { onclick: async () => { await aman(muatKonteks); render(); toast('Data terbaru dimuat dari server.'); }, style: 'margin-top:18px', title: 'Muat ulang data terbaru' }, 'Segarkan Data')
+    ),
+    belumAdaTemplateTP ? h('p', { class: 'msg info', style: 'margin:12px 0 0' },
+      'Template TP e-Rapor untuk mapel ini belum diunggah. Guru tetap dapat menginput TP sekarang; operator dapat mengunggah Template TP-nya sebelum ekspor.') : null
+  ));
+
+  if (S.tab === 'nilai') return renderNilai(app);
+  return renderTP(app);
+}
+
+/* ---------------- TAB 1: INPUT TP ---------------- */
+function renderTP(app){
+  const chip = (label, aktif, fn) => h('button', { class: 'chip', 'aria-pressed': aktif, onclick: fn }, label);
+  const filt = h('div', { class: 'row' },
+    h('div', { class: 'chips', 'aria-label': 'Filter tingkat' }, [0, 7, 8, 9].map(v => chip(v ? 'Kelas ' + v : 'Semua kelas', S.fTingkat === v, () => { S.fTingkat = v; render(); }))),
+    h('div', { class: 'chips', 'aria-label': 'Filter semester' }, [0, 1, 2].map(v => chip(v ? 'Semester ' + v : 'Semua semester', S.fSem === v, () => { S.fSem = v; render(); }))));
+
+  const tampil = S.tp.filter(t => (!S.fTingkat || t.tingkat === S.fTingkat) && (!S.fSem || t.semester === S.fSem));
+  const tbody = h('tbody', {}, tampil.map((t, i) => barisTP(t, i + 1)));
+  const tabel = tampil.length
+    ? h('div', { class: 'tpwrap' }, h('table', {},
+        h('thead', {}, h('tr', {}, h('th', {}, 'No'), h('th', {}, 'Kelas'), h('th', {}, 'Semester'), h('th', {}, 'Tujuan Pembelajaran (maks ' + MAKS_KARAKTER + ' karakter)'), h('th', {}, 'Karakter'), h('th', {}, ''))),
+        tbody))
+    : h('p', { class: 'empty' }, S.tp.length ? 'Tidak ada TP pada filter ini.' : 'Belum ada TP untuk mapel ini. Klik "+ Tambah TP".');
+
+  app.append(
+    h('div', { class: 'card' },
+      h('div', { class: 'row', style: 'justify-content:space-between;margin-bottom:14px' }, filt,
+        h('span', { class: 'stat-pill' }, 'Total: ', h('b', {}, jml(S.tp.length)), ' / 100')),
+      tabel,
+      h('div', { class: 'row', style: 'margin-top:16px;justify-content:space-between' },
+        h('div', { class: 'row' },
+          h('button', { class: 'primary', onclick: tambahTP }, '+ Tambah TP'),
+          h('span', { id: 'status', class: 'status' }, S.status)),
+        h('button', { onclick: eksporTP }, 'Ekspor TP ke Format e-Rapor (.xlsx)'))),
+    h('p', { class: 'hint' }, 'Setiap perubahan tersimpan otomatis dan permanen. TP yang diisi di sini otomatis menjadi kolom penilaian pada tab "2. Input Nilai Rapor".'));
+}
+
+function barisTP(t, no){
+  const tingkat = h('select', { 'aria-label': 'Kelas', onchange: (e) => { t.tingkat = +e.target.value; t._d = true; simpanTP(t); } },
+    [7, 8, 9].map(v => h('option', { value: v, selected: t.tingkat === v }, v)));
+  const sem = h('select', { 'aria-label': 'Semester', onchange: (e) => { t.semester = +e.target.value; t._d = true; simpanTP(t); } },
+    [1, 2].map(v => h('option', { value: v, selected: t.semester === v }, v)));
+  const cnt = h('span', { class: 'cnt' }, (t.teks || '').length + '/' + MAKS_KARAKTER);
+  const inp = h('input', { type: 'text', maxlength: MAKS_KARAKTER, value: t.teks || '', 'aria-label': 'Tujuan pembelajaran', placeholder: 'Tulis tujuan pembelajaran…', 'data-id': t.id });
+  let timer;
+  inp.addEventListener('input', () => {
+    cnt.textContent = inp.value.length + '/' + MAKS_KARAKTER;
+    cnt.classList.toggle('near', inp.value.length >= MAKS_KARAKTER - 10);
+    t.teks = inp.value; t._d = true; clearTimeout(timer); timer = setTimeout(() => simpanTP(t), 800);
+  });
+  inp.addEventListener('blur', () => { clearTimeout(timer); simpanTP(t); });
+  return h('tr', {}, h('td', { class: 'n' }, no), h('td', {}, tingkat), h('td', {}, sem), h('td', { class: 'tp' }, inp), h('td', {}, cnt),
+    h('td', {}, h('button', { class: 'sm ghost danger', 'aria-label': 'Hapus TP', onclick: () => hapusTP(t) }, 'Hapus')));
+}
+async function simpanTP(t){
+  if (!t._d) return; t._d = false; setStatus('Menyimpan…');
+  try { t.teks = bersihkan(t.teks); await store.ubahTP(t); setStatus('Tersimpan permanen', false, true); }
+  catch (e){ t._d = true; console.error(e); setStatus('Gagal menyimpan: ' + (e.message || e), true); toast('Gagal menyimpan: ' + (e.message || e), true); }
+}
+async function tambahTP(){
+  await aman(async () => {
+    if (S.tp.length >= 100) throw new Error('Template e-Rapor hanya memuat 100 TP per mapel.');
+    const t = await store.tambahTP(S.mapelId, S.fTingkat || 7, S.fSem || 1);
+    S.tp.push(t); render();
+    const el = document.querySelector('input[data-id="' + t.id + '"]'); if (el) el.focus();
+  });
+}
+async function hapusTP(t){
+  if (t.teks && !confirm('Hapus TP ini?\n\n"' + t.teks + '"')) return;
+  await aman(async () => { await store.hapusTP(t.id); S.tp = S.tp.filter(x => x.id !== t.id); render(); toast('TP dihapus.'); });
+}
+async function eksporTP(){
+  await aman(async () => {
+    const m = mapelAktif();
+    const rows = S.tp.map(t => ({ tingkat: t.tingkat, semester: t.semester, teks: bersihkan(t.teks) }));
+    if (!rows.length) throw new Error('Belum ada TP untuk diekspor.');
+    const kosong = rows.findIndex(r => !r.teks);
+    if (kosong >= 0) throw new Error('Ada TP yang masih kosong. Isi atau hapus dulu.');
+    const panjang = rows.find(r => r.teks.length > MAKS_KARAKTER);
+    if (panjang) throw new Error('Ada TP lebih dari ' + MAKS_KARAKTER + ' karakter.');
+    rows.sort((a, b) => a.tingkat - b.tingkat || a.semester - b.semester);
+    const buf = await store.ambilTemplate(m);
+    const blob = await isiTemplateTP(buf, rows);
+    const nama = 'TP ' + m.nama.replace(/[^\p{L}\p{N} ._-]/gu, '').trim() + '.xlsx';
+    const a = h('a', { href: URL.createObjectURL(blob), download: nama });
+    document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    toast(rows.length + ' TP berhasil diekspor.');
+  }, 'Ekspor gagal:');
+}
+
+/* ---------------- TAB 2: INPUT NILAI RAPOR ---------------- */
+let nilaiSaveTimer;
+const dirtySiswaKeys = new Set();
+
+function jadwalSimpanNilai(pesertaId){
+  if (pesertaId) dirtySiswaKeys.add(pesertaId);
+  setStatus('Menyimpan nilai…');
+  clearTimeout(nilaiSaveTimer);
+  nilaiSaveTimer = setTimeout(async () => {
+    try {
+      const partial = {};
+      for (const k of dirtySiswaKeys){
+        if (S.nilaiAktif.nilai_map[k]) partial[k] = S.nilaiAktif.nilai_map[k];
+      }
+      dirtySiswaKeys.clear();
+      await store.simpanNilaiMapelRombel(S.mapelId, S.rombelKey, Object.keys(partial).length ? partial : S.nilaiAktif.nilai_map);
+      setStatus('Tersimpan permanen', false, true);
+    } catch (e){
+      console.error(e);
+      setStatus('Gagal menyimpan: ' + (e.message || e), true);
+      toast('Gagal menyimpan nilai: ' + (e.message || e), true);
+    }
+  }, 650);
+}
+
+function renderNilai(app){
+  const operator = S.profil.role === 'operator';
+  if (!S.rombelList.length){
+    app.append(h('div', { class: 'card empty' },
+      h('p', {}, 'Data Master Kelas & Siswa (KELAS 7, KELAS 8, KELAS 9 A, KELAS 9 B) belum diunggah.'),
+      h('p', { class: 'hint', style: 'margin-bottom:14px' }, 'Operator cukup mengunggah 4 file Format Nilai dari e-Rapor satu kali saja — otomatis dipakai bersama oleh seluruh mata pelajaran.'),
+      operator ? h('button', { class: 'primary', onclick: () => pilihBanyakFile(unggahBanyakMasterKelas) }, '+ Unggah 4 File Kelas (7, 8, 9 A, 9 B)') : null));
+    return;
+  }
+
+  const mapel = mapelAktif();
+  const daftarKelasTampil = rombelRelevanUntukMapel(mapel);
+  if (!daftarKelasTampil.some(r => r.id === S.rombelKey)){
+    S.rombelKey = daftarKelasTampil[0].id;
+  }
+  const rombel = rombelAktif();
+  const tpMeta = resolveTpMeta(mapel, rombel, S.tp, S.nilaiAktif);
+  const namaGuru = cariGuruPengampu(mapel.nama, rombel.nama_kelas);
+
+  const chipsKelas = h('div', { class: 'chips' }, daftarKelasTampil.map(r => {
+    const g = cariGuruPengampu(mapel.nama, r.nama_kelas);
+    return h('button', {
+      class: 'chip',
+      'aria-pressed': r.id === rombel.id,
+      title: g ? ('Guru Mapel: ' + g) : '',
+      onclick: async () => { S.rombelKey = r.id; await aman(muatNilaiAktif); render(); }
+    }, r.nama_kelas + ' (Smt ' + r.semester + ')');
+  }));
+
+  const barKelas = h('div', { class: 'row', style: 'justify-content:space-between;margin-bottom:14px' },
+    chipsKelas,
+    operator ? h('button', { class: 'sm', onclick: () => pilihBanyakFile(unggahBanyakMasterKelas) }, '+ Unggah / Perbarui Kelas (.xlsx)') : null
+  );
+
+  if (!tpMeta.length){
+    app.append(h('div', { class: 'card' },
+      barKelas,
+      h('div', { class: 'empty' },
+        h('p', {}, 'Belum ada Tujuan Pembelajaran (TP) untuk ' + mapel.nama + ' — Kelas ' + rombel.tingkat + ' Semester ' + rombel.semester + '.'),
+        h('p', { class: 'hint', style: 'margin-bottom:14px' }, 'Isi TP untuk Kelas ' + rombel.tingkat + ' Semester ' + rombel.semester + ' di tab "1. Input Tujuan Pembelajaran (TP)" terlebih dahulu agar kolom penilaian muncul.'),
+        h('button', { class: 'primary', onclick: () => { S.tab = 'tp'; S.fTingkat = rombel.tingkat; S.fSem = rombel.semester; render(); } }, 'Isi TP Sekarang'))));
+    return;
+  }
+
+  const nilaiMap = S.nilaiAktif.nilai_map || {};
+  const jmlValid = rombel.siswa_list.filter(s => cekValidasiSiswa(nilaiMap[s.pesertaId], tpMeta).ok).length;
+
+  const kepala = h('tr', {},
+    h('th', {}, 'No'),
+    h('th', {}, 'NISN'),
+    h('th', {}, 'Nama Siswa'),
+    h('th', { style: 'text-align:center' }, 'Nilai (1-100)'),
+    tpMeta.map(m => h('th', { style: 'text-align:center', title: m.teks }, m.kode)),
+    h('th', {}, 'Status Validasi')
+  );
+
+  const isi = rombel.siswa_list.map(s => {
+    if (!nilaiMap[s.pesertaId]) nilaiMap[s.pesertaId] = { nilai: '', tp: {} };
+    const rec = nilaiMap[s.pesertaId];
+
+    const badge = h('span', { class: 'badge' });
+    const updateBadge = () => {
+      const v = cekValidasiSiswa(rec, tpMeta);
+      badge.textContent = v.teks;
+      badge.className = 'badge ' + (v.ok ? 'ok' : (v.kosong ? 'wait' : 'err'));
+    };
+    updateBadge();
+
+    const inpNilai = h('input', {
+      type: 'number', min: 1, max: 100, step: 1,
+      class: 'nilai-inp',
+      value: rec.nilai !== '' && rec.nilai != null ? rec.nilai : '',
+      'aria-label': 'Nilai ' + s.nama,
+      oninput: (e) => {
+        const raw = e.target.value.trim();
+        rec.nilai = raw === '' ? '' : +raw;
+        updateBadge();
+        jadwalSimpanNilai(s.pesertaId);
+      }
+    });
+
+    const selTP = tpMeta.map(m => {
+      const cur = (rec.tp && rec.tp[m.col]) || '';
+      const btn = h('button', {
+        type: 'button',
+        class: 'tr-btn',
+        'data-val': cur,
+        title: 'Klik untuk ganti: Kosong -> T (Sangat Optimal) -> R (Perlu Peningkatan)',
+        onclick: () => {
+          if (!rec.tp) rec.tp = {};
+          const next = rec.tp[m.col] === '' ? 'T' : (rec.tp[m.col] === 'T' ? 'R' : '');
+          rec.tp[m.col] = next;
+          btn.setAttribute('data-val', next);
+          btn.textContent = next || '—';
+          updateBadge();
+          jadwalSimpanNilai(s.pesertaId);
+        }
+      }, cur || '—');
+      return h('td', { style: 'text-align:center' }, btn);
+    });
+
+    return h('tr', {},
+      h('td', { class: 'n' }, s.no),
+      h('td', { class: 'status' }, s.nisn),
+      h('td', {}, s.nama),
+      h('td', { style: 'text-align:center' }, inpNilai),
+      selTP,
+      h('td', {}, badge)
+    );
+  });
+
+  app.append(
+    h('div', { class: 'card' },
+      barKelas,
+      h('div', { class: 'row', style: 'justify-content:space-between;margin-bottom:10px' },
+        h('div', { class: 'row' },
+          h('span', { class: 'stat-pill' }, 'Rombel: ', h('b', {}, rombel.nama_kelas), ' (' + rombel.siswa_list.length + ' siswa)'),
+          namaGuru ? h('span', { class: 'badge tag' }, 'Guru Pengampu: ' + namaGuru) : null
+        ),
+        h('span', { class: 'stat-pill' }, 'Validasi: ', h('b', {}, jmlValid + '/' + rombel.siswa_list.length), ' siswa siap ekspor')
+      ),
+      h('div', { class: 'tpwrap' }, h('table', {}, h('thead', {}, kepala), h('tbody', {}, isi))),
+      h('div', { class: 'tp-legend' },
+        tpMeta.map(m => h('div', {}, h('b', {}, m.kode + ': '), m.teks))
+      ),
+      h('div', { class: 'row', style: 'margin-top:16px;justify-content:space-between' },
+        h('div', { class: 'row' },
+          h('button', { class: 'sm', onclick: () => setSemuaOptimal(rombel, tpMeta) }, 'Isi Cepat: Semua TP Optimal (T)'),
+          h('span', { id: 'status', class: 'status' }, S.status)
+        ),
+        h('button', { class: 'primary', onclick: () => eksporNilai(rombel, tpMeta) }, 'Ekspor Nilai ' + mapel.nama + ' (' + rombel.nama_kelas + ')')
+      )
+    ),
+    h('p', { class: 'hint' }, 'Aturan validasi e-Rapor: Klik tombol kolom TP (T = Sangat Optimal, R = Perlu Peningkatan). Jika nilai < 100, wajib ada minimal 1 "R" dan 1 "T". Jika nilai = 100, tidak boleh ada "R".')
+  );
+}
+
+function setSemuaOptimal(rombel, tpMeta){
+  const nilaiMap = S.nilaiAktif.nilai_map || {};
+  for (const s of rombel.siswa_list){
+    const rec = nilaiMap[s.pesertaId];
+    if (rec && rec.nilai !== '' && rec.nilai != null){
+      if (!rec.tp) rec.tp = {};
+      for (const m of tpMeta){
+        if (!rec.tp[m.col]) rec.tp[m.col] = 'T';
+      }
+      dirtySiswaKeys.add(s.pesertaId);
+    }
+  }
+  jadwalSimpanNilai();
+  render();
+}
+
+async function eksporNilai(rombel, tpMeta){
+  await aman(async () => {
+    const nilaiMap = S.nilaiAktif.nilai_map || {};
+    const tidakValid = rombel.siswa_list.filter(s => {
+      const rec = nilaiMap[s.pesertaId];
+      return rec && rec.nilai !== '' && !cekValidasiSiswa(rec, tpMeta).ok;
+    });
+    if (tidakValid.length){
+      const contoh = tidakValid[0];
+      const msg = cekValidasiSiswa(nilaiMap[contoh.pesertaId], tpMeta).teks;
+      if (!confirm('Ada ' + tidakValid.length + ' siswa yang statusnya belum Valid (contoh: ' + contoh.nama + ' — ' + msg + ').\n\nTetap ekspor file Excel?')) return;
+    }
+    const bufMaster = await store.ambilTemplateRombel(rombel.id);
+    const mapel = mapelAktif();
+    const blob = await eksporExcelNilaiMapel(bufMaster, mapel, rombel, tpMeta, nilaiMap);
+    const namaFile = 'f_nilai_' + rombel.nama_kelas.replace(/[^\p{L}\p{N} _-]/gu, '').trim() + '_' + mapel.nama.replace(/[^\p{L}\p{N} _-]/gu, '').trim() + '.xlsx';
+    const a = h('a', { href: URL.createObjectURL(blob), download: namaFile });
+    document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    toast('File nilai ' + mapel.nama + ' (' + rombel.nama_kelas + ') berhasil diekspor.');
+  }, 'Ekspor nilai gagal:');
+}
+
+/* ---------------- TAB 3: DATA MASTER & CADANGAN ---------------- */
+async function renderAtur(app){
+  const daftarKelasEl = S.rombelList.length
+    ? h('div', { class: 'tpwrap', style: 'margin-top:12px' }, h('table', {},
+        h('thead', {}, h('tr', {}, h('th', {}, 'Kelas'), h('th', {}, 'Tingkat'), h('th', {}, 'Semester'), h('th', {}, 'Jumlah Siswa'), h('th', {}, ''))),
+        h('tbody', {}, S.rombelList.map(r => h('tr', {},
+          h('td', {}, r.nama_kelas),
+          h('td', {}, 'Kelas ' + r.tingkat),
+          h('td', {}, 'Semester ' + r.semester),
+          h('td', {}, r.siswa_list.length + ' siswa'),
+          h('td', {}, h('button', { class: 'sm ghost danger', onclick: async () => {
+            if (!confirm('Hapus data master ' + r.nama_kelas + '? Semua nilai yang terikat pada kelas ini akan ikut terhapus.')) return;
+            await aman(async () => { await store.hapusRombel(r.id); await muatKonteks(); render(); toast('Data kelas dihapus.'); });
+          } }, 'Hapus'))
+        )))))
+    : h('p', { class: 'empty' }, 'Belum ada kerangka kelas e-Rapor yang diunggah (butuh 4 file: KELAS 7, KELAS 8, KELAS 9 A, KELAS 9 B).');
+
+  const tabelPembEl = S.pembelajaran.length
+    ? h('div', { class: 'tpwrap', style: 'margin-top:12px;max-height:300px;overflow-y:auto' }, h('table', {},
+        h('thead', {}, h('tr', {}, h('th', {}, 'No'), h('th', {}, 'Mata Pelajaran'), h('th', {}, 'Kelas'), h('th', {}, 'Guru Pengampu'))),
+        h('tbody', {}, S.pembelajaran.map((p, idx) => h('tr', {},
+          h('td', { class: 'n' }, idx + 1),
+          h('td', {}, p.mapel_nama || p.mapelNama),
+          h('td', {}, p.nama_kelas || p.namaKelas),
+          h('td', {}, p.guru_nama || p.guruNama)
+        )))))
+    : null;
+
+  app.append(
+    h('div', { class: 'card', style: 'border-left:4px solid var(--brand)' },
+      h('h2', {}, 'Cadangan & Pemindahan Data (Backup / Restore)'),
+      h('p', { class: 'hint', style: 'margin-bottom:12px' }, 'Seluruh template mapel, TP, kerangka kelas, dan nilai tersimpan permanen. Unduh file cadangan (.json) kapan saja untuk mengamankan data atau memindahkan semua data yang sudah Anda unggah di Mode Lokal ke Supabase online dalam satu klik.'),
+      h('div', { class: 'row' },
+        h('button', { class: 'primary', onclick: unduhBackup }, 'Unduh Cadangan Lengkap (.json)'),
+        h('button', { onclick: unggahBackup }, 'Pulihkan / Impor dari Cadangan (.json)')
+      )
+    ),
+    h('div', { class: 'grid2' },
+      h('div', { class: 'card' },
+        h('h2', {}, '1. Master Mata Pelajaran (Template TP)'),
+        h('p', { class: 'hint', style: 'margin-bottom:12px' }, 'Unggah file FORMAT IMPORT TP dari e-Rapor (bisa pilih banyak file sekaligus). Terdaftar: ' + S.mapel.length + ' mapel.'),
+        h('button', { onclick: () => pilihBanyakFile(unggahBanyakTemplateTP) }, '+ Unggah Template TP (Multi-File)')),
+      h('div', { class: 'card' },
+        h('h2', {}, '2. Master Kelas & Siswa (4 File Rombel)'),
+        h('p', { class: 'hint', style: 'margin-bottom:12px' }, 'Unggah 4 file Format Nilai (KELAS 7, KELAS 8, KELAS 9 A, KELAS 9 B) dari satu mapel saja untuk dipakai bersama semua mapel.'),
+        h('button', { onclick: () => pilihBanyakFile(unggahBanyakMasterKelas) }, '+ Unggah Kelas 7, 8, 9A, 9B'))
+    ),
+    h('div', { class: 'card' },
+      h('h2', {}, '3. Referensi Pembagian Tugas Guru & Siswa Aktif'),
+      h('p', { class: 'hint', style: 'margin-bottom:12px' }, 'Impor file Daftar Pembelajaran.xlsx, Daftar Guru Aktif (2).xlsx, atau Daftar Siswa Aktif.xlsx dari e-Rapor.'),
+      h('div', { class: 'row' },
+        h('button', { onclick: () => pilihFileTunggal(unggahReferensiSekolah) }, '+ Impor File Referensi (.xlsx)'),
+        h('span', { class: 'status' },
+          'Tersimpan: ' + S.pembelajaran.length + ' rombel-mapel • ' + S.siswaRef.length + ' siswa referensi')
+      ),
+      tabelPembEl
+    ),
+    h('div', { class: 'card' },
+      h('h2', {}, '4. Manajemen Akun Login Sekolah (Khusus Operator)'),
+      h('p', { class: 'hint', style: 'margin-bottom:12px' }, 'Buat akun Guru Bersama (dipakai bersama oleh seluruh guru secara simultan) atau akun Operator tambahan langsung dari sini. Halaman login depan tetap tertutup bagi pihak luar.'),
+      (() => {
+        const inpNama = h('input', { type: 'text', placeholder: 'Nama tampilan (misal: Guru Mapel SMPN 5 Rumbia)', value: 'Guru Mapel SMPN 5 Rumbia' });
+        const inpUser = h('input', { type: 'text', placeholder: 'Username tanpa spasi (misal: guru)' });
+        const inpSandi = h('input', { type: 'password', placeholder: 'Kata sandi (minimal 6 karakter)' });
+        const selRole = h('select', {},
+          h('option', { value: 'guru' }, 'Guru Bersama (Isi TP & Nilai)'),
+          h('option', { value: 'operator' }, 'Operator / Admin (Akses Penuh)')
+        );
+        const listBox = h('div', { style: 'margin-top:14px' }, h('span', { class: 'status' }, 'Memuat daftar akun…'));
+
+        const muatDaftarAkun = async () => {
+          try {
+            const akunList = await store.daftarAkun();
+            listBox.replaceChildren(
+              h('div', { class: 'tpwrap' }, h('table', {},
+                h('thead', {}, h('tr', {}, h('th', {}, 'Username'), h('th', {}, 'Nama Pengguna'), h('th', {}, 'Peran Akses'), h('th', {}, 'Ubah Peran'))),
+                h('tbody', {}, akunList.map(a => h('tr', {},
+                  h('td', {}, h('b', {}, a.username || '-')),
+                  h('td', {}, a.nama + (a.id === S.user.id ? ' (Anda)' : '')),
+                  h('td', {}, h('span', { class: 'badge ' + (a.role === 'operator' ? 'role-op' : 'tag') }, a.role === 'operator' ? 'Operator / Admin' : 'Guru Bersama')),
+                  h('td', {}, a.id === S.user.id
+                    ? h('span', { class: 'status' }, 'Aktif')
+                    : h('button', { class: 'sm', onclick: async () => {
+                        const baru = a.role === 'operator' ? 'guru' : 'operator';
+                        await aman(async () => { await store.ubahRoleAkun(a.id, baru); toast('Peran akun diubah.'); await muatDaftarAkun(); });
+                      } }, a.role === 'operator' ? 'Jadikan Guru' : 'Jadikan Operator'))
+                )))
+              ))
+            );
+          } catch (e) {
+            listBox.replaceChildren(h('p', { class: 'status err' }, e.message || e));
+          }
+        };
+        muatDaftarAkun();
+
+        const btnBuat = h('button', { class: 'primary', type: 'button', onclick: async () => {
+          btnBuat.disabled = true; btnBuat.textContent = 'Membuat akun…';
+          await aman(async () => {
+            await store.buatAkunBaru(inpUser.value, inpSandi.value, inpNama.value, selRole.value);
+            inpUser.value = ''; inpSandi.value = '';
+            toast('Akun baru berhasil dibuat dan siap digunakan login!');
+            await muatDaftarAkun();
+          }, 'Gagal membuat akun:');
+          btnBuat.disabled = false; btnBuat.textContent = '+ Buat Akun Baru';
+        } }, '+ Buat Akun Baru');
+
+        return h('div', {},
+          h('div', { class: 'grid2', style: 'margin-bottom:10px' },
+            h('div', {}, h('label', { class: 'f' }, 'Username Login'), inpUser),
+            h('div', {}, h('label', { class: 'f' }, 'Kata Sandi (Min. 6 Karakter)'), inpSandi),
+            h('div', {}, h('label', { class: 'f' }, 'Nama Tampilan'), inpNama),
+            h('div', {}, h('label', { class: 'f' }, 'Peran Akun'), selRole)
+          ),
+          btnBuat,
+          listBox
+        );
+      })()
+    ),
+        h('div', { class: 'card' },
+      h('h2', {}, 'Daftar Kerangka Kelas e-Rapor Terdaftar (' + S.rombelList.length + ' Rombel)'),
+      daftarKelasEl)
+  );
+}
+
+/* ---------------- mulai ---------------- */
+function muatSkrip(src){
+  return new Promise((ok, gagal) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => gagal(new Error('Gagal memuat ' + src)); document.head.append(s); });
+}
+async function mulai(){
+  tampilBanner();
+  const user = await store.sesi();
+  if (!user) return tampilLogin();
+  S.user = user; S.profil = await store.profil(user.id);
+  S.mapel = await store.daftarMapel();
+  S.pembelajaran = await store.daftarPembelajaran().catch(() => []);
+  S.siswaRef = await store.daftarSiswaRef().catch(() => []);
+  S.mapelId = S.mapel.length ? S.mapel[0].id : null;
+  await muatKonteks(); render();
+}
+(async () => {
+  try {
+    if (!DEMO){
+      await muatSkrip('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js');
+      sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
+    }
+    await mulai();
+  } catch (e){ console.error(e); $('#app').replaceChildren(h('p', { class: 'msg err' }, 'Aplikasi gagal dimulai: ' + (e.message || e))); }
+})();
+</script>
+</body>
+</html>
