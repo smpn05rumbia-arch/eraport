@@ -707,6 +707,9 @@ th:nth-child(2), th:nth-child(3) { width: 1%; }
 .badge.wait { background: var(--bg-subtle); color: var(--muted); border: 1px solid var(--line); }
 .badge.tag { background: var(--brand-soft); color: var(--brand); }
 .badge.role-op { background: var(--amber-soft); color: var(--amber); }
+.badge.flag { background: var(--warn-soft); color: var(--warn); border: 1px solid rgba(225, 29, 72, 0.28); }
+tr.tp-flagged { background: rgba(225, 29, 72, 0.04); }
+.flag-note { display: block; font-size: 11.5px; color: var(--warn); margin-top: 4px; font-weight: 500; }
 
 .tp-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 12.5px; }
 .tp-legend div { background: var(--bg-subtle); padding: 9px 12px; border-radius: 9px; border: 1px solid var(--line); }
@@ -1224,12 +1227,37 @@ const demoStore = {
 
   _t(){ return LS.get('demo_tp', []); },
   async daftarTP(mapelId){ return this._t().filter(t => t.mapel_id === mapelId); },
+  async semuaTP(){ return this._t(); },
   async tambahTP(mapelId, tingkat, semester){
     const all = this._t(); const id = (LS.get('demo_seq', 0) || 0) + 1; LS.set('demo_seq', id);
-    const t = { id, mapel_id: mapelId, tingkat, semester, teks: '' }; all.push(t); LS.set('demo_tp', all); return t;
+    const t = { id, mapel_id: mapelId, tingkat, semester, teks: '', ditandai_hapus: false, alasan_hapus: '' };
+    all.push(t); LS.set('demo_tp', all); return t;
   },
-  async ubahTP(t){ const all = this._t(); const i = all.findIndex(x => x.id === t.id);
-    if (i >= 0){ all[i] = { id: t.id, mapel_id: t.mapel_id, tingkat: t.tingkat, semester: t.semester, teks: t.teks }; LS.set('demo_tp', all); } },
+  async ubahTP(t){
+    const all = this._t(); const i = all.findIndex(x => x.id === t.id);
+    if (i >= 0){
+      all[i] = {
+        id: t.id,
+        mapel_id: t.mapel_id,
+        tingkat: t.tingkat,
+        semester: t.semester,
+        teks: t.teks,
+        ditandai_hapus: !!t.ditandai_hapus,
+        alasan_hapus: t.alasan_hapus || ''
+      };
+      LS.set('demo_tp', all);
+    }
+  },
+  async tandaiHapusTP(id, ditandai, alasan){
+    const all = this._t(); const i = all.findIndex(x => x.id === id);
+    if (i >= 0){
+      all[i].ditandai_hapus = !!ditandai;
+      all[i].alasan_hapus = ditandai ? bersihkan(alasan || 'Ditandai oleh guru') : '';
+      LS.set('demo_tp', all);
+      return all[i];
+    }
+    return null;
+  },
   async hapusTP(id){ LS.set('demo_tp', this._t().filter(t => t.id !== id)); },
 
   _r(){ return LS.get('demo_rombel', []); },
@@ -1378,20 +1406,52 @@ const supaStore = {
     const { data, error } = await sb.storage.from('template-tp').download(mapel.template_path);
     if (error) throw error; return data.arrayBuffer();
   },
+  _flagCache(){ return LS.get('supa_tp_flags', {}); },
+  _setFlagCache(map){ LS.set('supa_tp_flags', map); },
+  _attachFlags(rows){
+    const cache = this._flagCache();
+    return (rows || []).map(r => {
+      const c = cache[String(r.id)];
+      return {
+        ...r,
+        ditandai_hapus: r.ditandai_hapus !== undefined ? !!r.ditandai_hapus : !!(c && c.ditandai_hapus),
+        alasan_hapus: r.alasan_hapus !== undefined ? (r.alasan_hapus || '') : ((c && c.alasan_hapus) || '')
+      };
+    });
+  },
   async daftarTP(mapelId){
-    const { data, error } = await sb.from('tp').select('id,mapel_id,tingkat,semester,teks').eq('mapel_id', mapelId).order('id');
-    if (error) throw error; return data;
+    const { data, error } = await sb.from('tp').select('*').eq('mapel_id', mapelId).order('id');
+    if (error) throw error; return this._attachFlags(data);
+  },
+  async semuaTP(){
+    const { data, error } = await sb.from('tp').select('*').order('id');
+    if (error) throw error; return this._attachFlags(data);
   },
   async tambahTP(mapelId, tingkat, semester){
     const { data, error } = await sb.from('tp').insert({ mapel_id: mapelId, tingkat, semester, teks: '' })
-      .select('id,mapel_id,tingkat,semester,teks').single();
-    if (error) throw error; return data;
+      .select('*').single();
+    if (error) throw error; return { ...data, ditandai_hapus: false, alasan_hapus: '' };
   },
   async ubahTP(t){
-    const { error } = await sb.from('tp').update({ tingkat: t.tingkat, semester: t.semester, teks: t.teks }).eq('id', t.id);
+    const payload = { tingkat: t.tingkat, semester: t.semester, teks: t.teks };
+    const { error } = await sb.from('tp').update(payload).eq('id', t.id);
     if (error) throw error;
   },
-  async hapusTP(id){ const { error } = await sb.from('tp').delete().eq('id', id); if (error) throw error; },
+  async tandaiHapusTP(id, ditandai, alasan){
+    const cleanAlasan = ditandai ? bersihkan(alasan || 'Ditandai oleh guru') : '';
+    const cache = this._flagCache();
+    cache[String(id)] = { ditandai_hapus: !!ditandai, alasan_hapus: cleanAlasan };
+    this._setFlagCache(cache);
+    const { error } = await sb.from('tp').update({ ditandai_hapus: !!ditandai, alasan_hapus: cleanAlasan }).eq('id', id);
+    if (error && !/column/i.test(error.message || '')) throw error;
+    return { id, ditandai_hapus: !!ditandai, alasan_hapus: cleanAlasan };
+  },
+  async hapusTP(id){
+    const cache = this._flagCache();
+    delete cache[String(id)];
+    this._setFlagCache(cache);
+    const { error } = await sb.from('tp').delete().eq('id', id); if (error) throw error;
+  },
 
   async daftarRombel(){
     const { data, error } = await sb.from('rombel_master')
@@ -1522,7 +1582,7 @@ const supaStore = {
     const [mapel, rombel, pembelajaran, siswa_ref] = await Promise.all([
       this.daftarMapel(), this.daftarRombel(), this.daftarPembelajaran(), this.daftarSiswaRef()
     ]);
-    const { data: tp } = await sb.from('tp').select('id,mapel_id,tingkat,semester,teks').order('id');
+    const tp = await this.semuaTP();
     const { data: nilai_mapel } = await sb.from('nilai_mapel').select('mapel_id,rombel_key,nilai_map,tp_meta');
     return { versi: 4, waktu: new Date().toISOString(), mapel, tp: tp || [], rombel, nilai_mapel: nilai_mapel || [], pembelajaran, siswa_ref };
   },
@@ -1573,7 +1633,7 @@ const supaStore = {
     for (const t of (data.tp || [])){
       const targetMapelId = mapelIdMap.get(t.mapel_id);
       if (targetMapelId && bersihkan(t.teks)){
-        tpToInsert.push({ mapel_id: targetMapelId, tingkat: t.tingkat, semester: t.semester, teks: bersihkan(t.teks) });
+        tpToInsert.push({ mapel_id: targetMapelId, tingkat: t.tingkat, semester: t.semester, teks: bersihkan(t.teks), ditandai_hapus: !!t.ditandai_hapus, alasan_hapus: t.alasan_hapus || '' });
       }
     }
     if (tpToInsert.length){
@@ -1846,13 +1906,15 @@ function render(){
 
   const shell = h('div', { class: 'shell' + (isCollapsed ? ' collapsed' : ''), id: 'appShell' });
 
-  const judulHalaman = S.tab === 'tp'
-    ? '1. Input Tujuan Pembelajaran (TP)'
-    : (S.tab === 'nilai' ? '2. Input Nilai Rapor Siswa' : 'Data Master, Referensi & Cadangan');
+  const judulHalaman = operator
+    ? (S.tab === 'progres' ? 'Progres Inputan TP & Nilai'
+      : (S.tab === 'tinjau' ? 'Lihat TP & Nilai (Mode Pantau)' : 'Data Master, Referensi & Cadangan'))
+    : (S.tab === 'tp' ? '1. Input Tujuan Pembelajaran (TP)' : '2. Input Nilai Rapor Siswa');
 
-  const subHalaman = S.tab === 'tp'
-    ? 'Kelola rumusan tujuan pembelajaran per kelas dan semester (maks. 100 karakter)'
-    : (S.tab === 'nilai' ? 'Pengisian nilai akhir dan ketercapaian TP sesuai standar validasi e-Rapor' : 'Pengaturan file template e-Rapor, pembagian tugas guru, akun, dan cadangan');
+  const subHalaman = operator
+    ? (S.tab === 'progres' ? 'Pantau progres pengisian TP dan nilai siswa per mata pelajaran dan kelas'
+      : (S.tab === 'tinjau' ? 'Tinjau daftar TP dan nilai siswa serta hapus TP yang telah ditandai guru' : 'Pengaturan file template e-Rapor, pembagian tugas guru, akun, dan cadangan'))
+    : (S.tab === 'tp' ? 'Kelola rumusan tujuan pembelajaran per kelas dan semester (maks. 100 karakter)' : 'Pengisian nilai akhir dan ketercapaian TP sesuai standar validasi e-Rapor');
 
   /* --- SIDEBAR KIRI --- */
   const btnCollapse = h('button', {
@@ -1869,30 +1931,44 @@ function render(){
     }
   }, ikon(isCollapsed ? 'panel-left-open' : 'panel-left-close'));
 
-  const navMenu = h('nav', { class: 'sb-nav' },
-    h('div', { class: 'nav-group-label' }, 'Menu Penilaian'),
-    h('button', {
-      type: 'button',
-      class: 'nav-btn' + (S.tab === 'tp' ? ' active' : ''),
-      title: '1. Tujuan Pembelajaran (TP)',
-      onclick: () => { S.tab = 'tp'; render(); }
-    }, ikon('list-checks'), h('span', { class: 'nav-text' }, '1. Tujuan Pembelajaran')),
-
-    h('button', {
-      type: 'button',
-      class: 'nav-btn' + (S.tab === 'nilai' ? ' active' : ''),
-      title: '2. Input Nilai Rapor',
-      onclick: () => { S.tab = 'nilai'; render(); }
-    }, ikon('graduation-cap'), h('span', { class: 'nav-text' }, '2. Input Nilai Rapor')),
-
-    operator ? h('div', { class: 'nav-group-label' }, 'Administrasi') : null,
-    operator ? h('button', {
-      type: 'button',
-      class: 'nav-btn' + (S.tab === 'atur' ? ' active' : ''),
-      title: 'Data Master & Cadangan',
-      onclick: () => { S.tab = 'atur'; render(); }
-    }, ikon('database'), h('span', { class: 'nav-text' }, 'Master & Cadangan')) : null
-  );
+  const navMenu = operator
+    ? h('nav', { class: 'sb-nav' },
+        h('div', { class: 'nav-group-label' }, 'Monitoring Admin'),
+        h('button', {
+          type: 'button',
+          class: 'nav-btn' + (S.tab === 'progres' ? ' active' : ''),
+          title: 'Progres Inputan TP & Nilai',
+          onclick: async () => { S.tab = 'progres'; await aman(muatSemuaTPAdmin); render(); }
+        }, ikon('bar-chart-3'), h('span', { class: 'nav-text' }, 'Progres Inputan')),
+        h('button', {
+          type: 'button',
+          class: 'nav-btn' + (S.tab === 'tinjau' ? ' active' : ''),
+          title: 'Lihat TP & Nilai',
+          onclick: async () => { S.tab = 'tinjau'; await aman(muatSemuaTPAdmin); render(); }
+        }, ikon('eye'), h('span', { class: 'nav-text' }, 'Lihat TP & Nilai')),
+        h('div', { class: 'nav-group-label' }, 'Administrasi'),
+        h('button', {
+          type: 'button',
+          class: 'nav-btn' + (S.tab === 'atur' ? ' active' : ''),
+          title: 'Data Master & Cadangan',
+          onclick: () => { S.tab = 'atur'; render(); }
+        }, ikon('database'), h('span', { class: 'nav-text' }, 'Master & Cadangan'))
+      )
+    : h('nav', { class: 'sb-nav' },
+        h('div', { class: 'nav-group-label' }, 'Menu Penilaian'),
+        h('button', {
+          type: 'button',
+          class: 'nav-btn' + (S.tab === 'tp' ? ' active' : ''),
+          title: '1. Tujuan Pembelajaran (TP)',
+          onclick: () => { S.tab = 'tp'; render(); }
+        }, ikon('list-checks'), h('span', { class: 'nav-text' }, '1. Tujuan Pembelajaran')),
+        h('button', {
+          type: 'button',
+          class: 'nav-btn' + (S.tab === 'nilai' ? ' active' : ''),
+          title: '2. Input Nilai Rapor',
+          onclick: () => { S.tab = 'nilai'; render(); }
+        }, ikon('graduation-cap'), h('span', { class: 'nav-text' }, '2. Input Nilai Rapor'))
+      );
 
   const inisialUser = (S.profil.nama || 'G').trim().slice(0, 2).toUpperCase();
   const sbFoot = h('div', { class: 'sb-foot' },
@@ -1976,8 +2052,14 @@ function render(){
   /* --- WORKSPACE --- */
   const workspace = h('div', { class: 'workspace' });
 
-  if (S.tab === 'atur' && operator){
-    renderAtur(workspace);
+  if (operator){
+    if (S.tab === 'atur'){
+      renderAtur(workspace);
+    } else if (S.tab === 'tinjau'){
+      renderAdminLihatTPNilai(workspace);
+    } else {
+      renderAdminProgres(workspace);
+    }
   } else if (!S.mapel.length){
     workspace.append(h('div', { class: 'card empty' },
       h('p', {}, operator ? 'Belum ada mata pelajaran terdaftar. Unggah Template TP dari e-Rapor atau pulihkan file cadangan (.json).' : 'Belum ada data mata pelajaran. Silakan hubungi operator sekolah.'),
@@ -2068,11 +2150,59 @@ function barisTP(t, no){
     t.teks = inp.value; t._d = true; clearTimeout(timer); timer = setTimeout(() => simpanTP(t), 800);
   });
   inp.addEventListener('blur', () => { clearTimeout(timer); simpanTP(t); });
-  return h('tr', {}, h('td', { class: 'n' }, no), h('td', {}, tingkat), h('td', {}, sem), h('td', { class: 'tp' }, inp), h('td', {}, cnt),
-    h('td', {}, h('button', { class: 'sm ghost danger', 'aria-label': 'Hapus TP', onclick: () => hapusTP(t) }, 'Hapus')));
+  const isFlagged = !!t.ditandai_hapus;
+  if (isFlagged){
+    inp.disabled = true;
+    tingkat.disabled = true;
+    sem.disabled = true;
+  }
+
+  const infoFlag = isFlagged
+    ? h('span', { class: 'flag-note' }, 'Ditandai untuk dihapus admin' + (t.alasan_hapus ? ' — ' + t.alasan_hapus : ''))
+    : null;
+
+  const aksiBtn = isFlagged
+    ? h('button', {
+        class: 'sm',
+        type: 'button',
+        title: 'Batalkan tanda hapus TP ini',
+        onclick: () => toggleTandaiHapusTP(t, false)
+      }, ikon('rotate-ccw'), 'Batal Tanda')
+    : h('button', {
+        class: 'sm ghost danger',
+        type: 'button',
+        title: 'Tandai TP salah/tidak terpakai agar diperiksa dan dihapus admin',
+        onclick: () => toggleTandaiHapusTP(t, true)
+      }, ikon('flag'), 'Tandai Hapus');
+
+  return h('tr', { class: isFlagged ? 'tp-flagged' : '' },
+    h('td', { class: 'n' }, no),
+    h('td', {}, tingkat),
+    h('td', {}, sem),
+    h('td', { class: 'tp' }, inp, infoFlag),
+    h('td', {}, cnt),
+    h('td', {}, aksiBtn)
+  );
 }
+
+async function toggleTandaiHapusTP(t, tandai){
+  let alasan = '';
+  if (tandai){
+    const inputAlasan = prompt('Alasan menandai TP ini untuk dihapus (misal: salah kelas / duplikat):', t.alasan_hapus || '');
+    if (inputAlasan === null) return;
+    alasan = bersihkan(inputAlasan) || 'Ditandai oleh guru';
+  }
+  await aman(async () => {
+    const res = await store.tandaiHapusTP(t.id, tandai, alasan);
+    t.ditandai_hapus = !!(res && res.ditandai_hapus);
+    t.alasan_hapus = (res && res.alasan_hapus) || '';
+    render();
+    toast(tandai ? 'TP ditandai untuk dihapus oleh Admin.' : 'Tanda hapus TP dibatalkan.');
+  }, 'Gagal memperbarui tanda TP:');
+}
+
 async function simpanTP(t){
-  if (!t._d) return; t._d = false; setStatus('Menyimpan…');
+  if (!t._d || t.ditandai_hapus) return; t._d = false; setStatus('Menyimpan…');
   try { t.teks = bersihkan(t.teks); await store.ubahTP(t); setStatus('Tersimpan permanen', false, true); }
   catch (e){ t._d = true; console.error(e); setStatus('Gagal menyimpan: ' + (e.message || e), true); toast('Gagal menyimpan: ' + (e.message || e), true); }
 }
@@ -2083,10 +2213,6 @@ async function tambahTP(){
     S.tp.push(t); render();
     const el = document.querySelector('input[data-id="' + t.id + '"]'); if (el) el.focus();
   });
-}
-async function hapusTP(t){
-  if (t.teks && !confirm('Hapus TP ini?\n\n"' + t.teks + '"')) return;
-  await aman(async () => { await store.hapusTP(t.id); S.tp = S.tp.filter(x => x.id !== t.id); render(); toast('TP dihapus.'); });
 }
 async function eksporTP(){
   await aman(async () => {
@@ -2431,6 +2557,239 @@ async function renderAtur(app){
   );
 }
 
+
+/* ---------------- FITUR ADMIN: PROGRES INPUTAN & LIHAT TP/NILAI ---------------- */
+S.adminTpSemua = [];
+S.adminNilaiSemua = [];
+S.tinjauMapelId = 'ALL';
+S.tinjauFilter = 'ALL'; // ALL | FLAGGED
+
+async function muatSemuaTPAdmin(){
+  S.adminTpSemua = await store.semuaTP().catch(() => []);
+  const pairs = [];
+  for (const m of S.mapel){
+    for (const r of S.rombelList){
+      pairs.push({ mapel: m, rombel: r });
+    }
+  }
+  const hasil = await Promise.all(pairs.map(async (p) => {
+    const rec = await store.ambilNilaiMapelRombel(p.mapel.id, p.rombel.id).catch(() => ({ nilai_map: {}, tp_meta: null }));
+    return { mapel: p.mapel, rombel: p.rombel, data: rec };
+  }));
+  S.adminNilaiSemua = hasil;
+}
+
+function renderAdminProgres(app){
+  const rows = [];
+  let totalValid = 0, totalSiswa = 0;
+
+  for (const m of S.mapel){
+    const relRombel = rombelRelevanUntukMapel(m);
+    for (const r of relRombel){
+      const tpCocok = (S.adminTpSemua || []).filter(t =>
+        t.mapel_id === m.id && t.tingkat === r.tingkat && t.semester === r.semester && bersihkan(t.teks)
+      );
+      const entry = (S.adminNilaiSemua || []).find(x => x.mapel.id === m.id && x.rombel.id === r.id);
+      const rec = entry ? entry.data : { nilai_map: {}, tp_meta: null };
+      const tpMeta = resolveTpMeta(m, r, tpCocok, rec);
+      const nilaiMap = rec.nilai_map || {};
+      const siswaArr = r.siswa_list || [];
+      const validCount = siswaArr.filter(s => cekValidasiSiswa(nilaiMap[s.pesertaId] || nilaiMap[s.nisn], tpMeta).ok).length;
+      const terisiCount = siswaArr.filter(s => {
+        const nm = (nilaiMap[s.pesertaId] || nilaiMap[s.nisn]);
+        return nm && nm.nilai !== '' && nm.nilai != null;
+      }).length;
+      const pct = siswaArr.length ? Math.round((validCount / siswaArr.length) * 100) : 0;
+      const guruNama = cariGuruPengampu(m.nama, r.nama_kelas) || '-';
+
+      totalValid += validCount;
+      totalSiswa += siswaArr.length;
+
+      rows.push({ mapelNama: m.nama, rombelNama: r.nama_kelas, sem: r.semester, guruNama, jmlTp: tpCocok.length, terisiCount, validCount, totalCount: siswaArr.length, pct });
+    }
+  }
+
+  const totalPct = totalSiswa ? Math.round((totalValid / totalSiswa) * 100) : 0;
+  const flaggedCount = (S.adminTpSemua || []).filter(t => t.ditandai_hapus).length;
+
+  app.append(
+    h('div', { class: 'card' },
+      h('div', { class: 'row', style: 'justify-content:space-between;margin-bottom:14px' },
+        h('div', {},
+          h('h2', {}, 'Rekap Progres Inputan TP & Nilai'),
+          h('p', { class: 'hint', style: 'margin:0' }, 'Menu admin tidak menyediakan form input TP maupun nilai; halaman ini khusus memantau kelengkapan inputan guru.')
+        ),
+        h('div', { class: 'row' },
+          h('span', { class: 'stat-pill' }, 'Kelengkapan Valid: ', h('b', {}, totalValid + '/' + totalSiswa + ' (' + totalPct + '%)')),
+          flaggedCount > 0 ? h('button', {
+            class: 'sm',
+            style: 'border-color:var(--warn);color:var(--warn)',
+            onclick: async () => { S.tab = 'tinjau'; S.tinjauFilter = 'FLAGGED'; await aman(muatSemuaTPAdmin); render(); }
+          }, ikon('flag'), flaggedCount + ' TP Ditandai Hapus') : null
+        )
+      ),
+      rows.length ? h('div', { class: 'tpwrap' }, h('table', {},
+        h('thead', {}, h('tr', {},
+          h('th', {}, 'No'),
+          h('th', {}, 'Mata Pelajaran'),
+          h('th', {}, 'Kelas'),
+          h('th', {}, 'Guru Pengampu'),
+          h('th', { style: 'text-align:center' }, 'Jumlah TP'),
+          h('th', { style: 'text-align:center' }, 'Nilai Terisi'),
+          h('th', { style: 'text-align:center' }, 'Progres Valid')
+        )),
+        h('tbody', {}, rows.map((x, i) => h('tr', {},
+          h('td', { class: 'n' }, i + 1),
+          h('td', { style: 'font-weight:600' }, x.mapelNama),
+          h('td', {}, x.rombelNama + ' (Smt ' + x.sem + ')'),
+          h('td', {}, x.guruNama),
+          h('td', { style: 'text-align:center' }, h('span', { class: 'badge ' + (x.jmlTp > 0 ? 'ok' : 'wait') }, x.jmlTp + ' TP')),
+          h('td', { style: 'text-align:center' }, x.terisiCount + '/' + x.totalCount),
+          h('td', { style: 'text-align:center' }, h('span', { class: 'badge ' + (x.pct === 100 && x.totalCount > 0 ? 'ok' : (x.pct > 0 ? 'role-op' : 'wait')) }, x.pct + '% (' + x.validCount + '/' + x.totalCount + ')'))
+        )))
+      )) : h('p', { class: 'empty' }, 'Belum ada data mata pelajaran atau kelas yang terdaftar.')
+    )
+  );
+}
+
+function renderAdminLihatTPNilai(app){
+  const mapelById = new Map(S.mapel.map(m => [m.id, m]));
+  const daftarTP = (S.adminTpSemua || []).filter(t => {
+    if (S.tinjauMapelId !== 'ALL' && String(t.mapel_id) !== String(S.tinjauMapelId)) return false;
+    if (S.tinjauFilter === 'FLAGGED' && !t.ditandai_hapus) return false;
+    return true;
+  });
+
+  const selMapel = h('select', {
+    onchange: (e) => { S.tinjauMapelId = e.target.value; render(); }
+  },
+    h('option', { value: 'ALL', selected: S.tinjauMapelId === 'ALL' }, 'Semua Mata Pelajaran'),
+    S.mapel.map(m => h('option', { value: m.id, selected: String(m.id) === String(S.tinjauMapelId) }, m.nama))
+  );
+
+  const chipFilter = h('div', { class: 'chips' },
+    h('button', {
+      class: 'chip',
+      'aria-pressed': S.tinjauFilter === 'ALL',
+      onclick: () => { S.tinjauFilter = 'ALL'; render(); }
+    }, 'Semua TP (' + (S.adminTpSemua || []).length + ')'),
+    h('button', {
+      class: 'chip',
+      'aria-pressed': S.tinjauFilter === 'FLAGGED',
+      onclick: () => { S.tinjauFilter = 'FLAGGED'; render(); }
+    }, 'Ditandai Hapus Guru (' + (S.adminTpSemua || []).filter(t => t.ditandai_hapus).length + ')')
+  );
+
+  const barisTPAdmin = daftarTP.map((t, idx) => {
+    const m = mapelById.get(t.mapel_id);
+    const namaMapel = m ? m.nama : ('Mapel #' + t.mapel_id);
+    const flagged = !!t.ditandai_hapus;
+
+    const statusEl = flagged
+      ? h('div', {},
+          h('span', { class: 'badge flag' }, 'Ditandai Hapus'),
+          t.alasan_hapus ? h('span', { class: 'flag-note' }, t.alasan_hapus) : null
+        )
+      : h('span', { class: 'badge wait' }, 'Belum Ditandai Hapus');
+
+    const tombolHapus = flagged
+      ? h('button', {
+          class: 'sm danger',
+          type: 'button',
+          onclick: async () => {
+            if (!confirm('Hapus permanen TP yang telah ditandai guru ini?\n\nMapel: ' + namaMapel + ' (Kelas ' + t.tingkat + ' Smt ' + t.semester + ')\nTP: "' + (t.teks || '(Kosong)') + '"')) return;
+            await aman(async () => {
+              await store.hapusTP(t.id);
+              S.adminTpSemua = S.adminTpSemua.filter(x => x.id !== t.id);
+              S.tp = S.tp.filter(x => x.id !== t.id);
+              render();
+              toast('TP yang ditandai guru berhasil dihapus.');
+            }, 'Gagal menghapus TP:');
+          }
+        }, ikon('trash-2'), 'Hapus TP')
+      : h('span', { class: 'status', title: 'Penghapusan TP hanya diizinkan setelah guru menandai hapus' }, 'Terkunci');
+
+    return h('tr', { class: flagged ? 'tp-flagged' : '' },
+      h('td', { class: 'n' }, idx + 1),
+      h('td', { style: 'font-weight:600' }, namaMapel),
+      h('td', {}, 'Kelas ' + t.tingkat),
+      h('td', {}, 'Smt ' + t.semester),
+      h('td', { class: 'tp' }, t.teks || h('em', { class: 'status' }, '(Belum diisi)')),
+      h('td', {}, statusEl),
+      h('td', {}, tombolHapus)
+    );
+  });
+
+  // Ringkasan nilai siswa per rombel & mapel (mode baca)
+  const rekapNilaiRows = [];
+  for (const item of (S.adminNilaiSemua || [])){
+    if (S.tinjauMapelId !== 'ALL' && String(item.mapel.id) !== String(S.tinjauMapelId)) continue;
+    const nilaiMap = (item.data && item.data.nilai_map) || {};
+    const siswaArr = item.rombel.siswa_list || [];
+    const terisi = siswaArr.filter(s => {
+      const rec = nilaiMap[s.pesertaId] || nilaiMap[s.nisn];
+      return rec && rec.nilai !== '' && rec.nilai != null && !isNaN(+rec.nilai);
+    });
+    const rataRata = terisi.length
+      ? (terisi.reduce((acc, s) => acc + (+(nilaiMap[s.pesertaId] || nilaiMap[s.nisn]).nilai), 0) / terisi.length).toFixed(1)
+      : '-';
+    rekapNilaiRows.push({
+      mapelNama: item.mapel.nama,
+      rombelNama: item.rombel.nama_kelas + ' (Smt ' + item.rombel.semester + ')',
+      terisi: terisi.length,
+      total: siswaArr.length,
+      rataRata
+    });
+  }
+
+  app.append(
+    h('div', { class: 'card' },
+      h('h2', {}, 'Daftar Tujuan Pembelajaran (TP) — Mode Tinjau Admin'),
+      h('p', { class: 'hint', style: 'margin-bottom:12px' }, 'Admin tidak dapat menginput TP maupun nilai. Tombol Hapus TP hanya aktif jika TP sudah ditandai hapus oleh guru.'),
+      h('div', { class: 'row', style: 'justify-content:space-between;margin-bottom:14px' },
+        h('div', { style: 'min-width:240px' }, selMapel),
+        chipFilter
+      ),
+      barisTPAdmin.length
+        ? h('div', { class: 'tpwrap' }, h('table', {},
+            h('thead', {}, h('tr', {},
+              h('th', {}, 'No'),
+              h('th', {}, 'Mata Pelajaran'),
+              h('th', {}, 'Kelas'),
+              h('th', {}, 'Smt'),
+              h('th', {}, 'Rumusan Tujuan Pembelajaran'),
+              h('th', {}, 'Status Tanda Guru'),
+              h('th', {}, 'Aksi Hapus')
+            )),
+            h('tbody', {}, barisTPAdmin)
+          ))
+        : h('p', { class: 'empty' }, S.tinjauFilter === 'FLAGGED' ? 'Tidak ada TP yang ditandai hapus oleh guru.' : 'Belum ada data TP tersimpan.')
+    ),
+    h('div', { class: 'card' },
+      h('h2', {}, 'Rekap Nilai Siswa — Mode Baca'),
+      h('p', { class: 'hint', style: 'margin-bottom:12px' }, 'Ringkasan jumlah siswa ternilai dan rata-rata nilai per mata pelajaran dan rombel.'),
+      rekapNilaiRows.length
+        ? h('div', { class: 'tpwrap' }, h('table', {},
+            h('thead', {}, h('tr', {},
+              h('th', {}, 'No'),
+              h('th', {}, 'Mata Pelajaran'),
+              h('th', {}, 'Kelas'),
+              h('th', { style: 'text-align:center' }, 'Siswa Ternilai'),
+              h('th', { style: 'text-align:center' }, 'Rata-Rata Nilai')
+            )),
+            h('tbody', {}, rekapNilaiRows.map((r, i) => h('tr', {},
+              h('td', { class: 'n' }, i + 1),
+              h('td', { style: 'font-weight:600' }, r.mapelNama),
+              h('td', {}, r.rombelNama),
+              h('td', { style: 'text-align:center' }, r.terisi + '/' + r.total),
+              h('td', { style: 'text-align:center;font-weight:600' }, r.rataRata)
+            )))
+          ))
+        : h('p', { class: 'empty' }, 'Belum ada rekap nilai untuk ditampilkan.')
+    )
+  );
+}
+
 /* ---------------- MULAI ---------------- */
 function muatSkrip(src){
   return new Promise((ok, gagal) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => gagal(new Error('Gagal memuat ' + src)); document.head.append(s); });
@@ -2443,7 +2802,14 @@ async function mulai(){
   S.pembelajaran = await store.daftarPembelajaran().catch(() => []);
   S.siswaRef = await store.daftarSiswaRef().catch(() => []);
   S.mapelId = S.mapel.length ? S.mapel[0].id : null;
-  await muatKonteks(); render();
+  await muatKonteks();
+  if (S.profil.role === 'operator'){
+    if (!['progres', 'tinjau', 'atur'].includes(S.tab)) S.tab = 'progres';
+    await muatSemuaTPAdmin();
+  } else if (!['tp', 'nilai'].includes(S.tab)) {
+    S.tab = 'tp';
+  }
+  render();
 }
 (async () => {
   try {
