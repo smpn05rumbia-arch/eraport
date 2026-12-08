@@ -161,15 +161,11 @@ th:nth-child(2),th:nth-child(3){width:1%}
   <div class="wrap">Sistem Administrasi Penilaian e-Rapor SMP • UPT SMP Negeri Satap 5 Rumbia • Penggunaan Internal Non-Komersial (appank159)</div>
 </footer>
 
+<input type="file" id="global-file-picker" style="position:fixed;left:-9999px;top:-9999px;opacity:0">
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
-/* =====================================================================
-   KONFIGURASI SUPABASE.
-   - Kosongkan SUPABASE_URL & SUPABASE_ANON_KEY untuk Mode Lokal (Browser).
-   - Isi keduanya dengan Project URL & Anon Key Supabase untuk Mode Online
-     Multi-Guru + Login Aman.
-   ===================================================================== */
 const CONFIG = {
   SUPABASE_URL: "https://odjlystznfuincznkgrq.supabase.co",
   SUPABASE_ANON_KEY: "sb_publishable_-3ymhFW3N6XfDDQzU7XNfw_y2n9QE9D"
@@ -179,9 +175,6 @@ const AUTH_DOMAIN = "@smpn5rumbia.local";
 function toAuthEmail(u){
   const clean = String(u || '').trim().toLowerCase().replace(/[^a-z0-9._-]/g, '');
   return clean ? clean + AUTH_DOMAIN : '';
-}
-function fromAuthEmail(em){
-  return String(em || '').endsWith(AUTH_DOMAIN) ? String(em).slice(0, -AUTH_DOMAIN.length) : String(em || '');
 }
 
 const MAKS_KARAKTER = 100;
@@ -204,13 +197,28 @@ function h(tag, props, ...kids){
 }
 const $ = (s) => document.querySelector(s);
 let toastTimer;
-function toast(text, err){
+function toast(text, err, sticky){
   document.querySelectorAll('.toast').forEach(t => t.remove());
   const t = h('div', {class: 'toast' + (err ? ' err' : ''), role: 'status'}, text);
   document.body.append(t);
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.remove(), err ? 6500 : 3200);
+  if (!sticky) toastTimer = setTimeout(() => t.remove(), err ? 6500 : 3500);
 }
+
+/* File picker stabil agar event onchange selalu terpanggil */
+function bukaFilePicker({ accept, multiple, onSelect }){
+  const inp = $('#global-file-picker');
+  inp.value = '';
+  inp.accept = accept || '*/*';
+  inp.multiple = !!multiple;
+  inp.onchange = () => {
+    const files = inp.files ? [...inp.files] : [];
+    inp.onchange = null;
+    if (files.length) onSelect(files);
+  };
+  inp.click();
+}
+
 const LS = {
   get(k, d){ try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } },
   set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast('Penyimpanan browser penuh. Gunakan fitur Cadangkan Data (.json).', true); return false; } }
@@ -684,7 +692,6 @@ const demoStore = {
   async daftarSiswaRef(){ return this._sr(); },
   async simpanSiswaRef(rows){ LS.set('demo_siswa_ref', rows); },
 
-  /* Backup & Restore penuh seluruh isi database (termasuk template b64) */
   async eksporBackup(){
     return {
       versi: 4,
@@ -739,7 +746,6 @@ const supaStore = {
       upsert: true, contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     if (e1) throw e1;
 
-    // Cek apakah mapel dengan nama sama sudah ada (dari impor Daftar Pembelajaran sebelumnya)
     const existing = await this.daftarMapel();
     const byNama = existing.find(x => normNama(x.nama) === normNama(info.nama) && String(x.kode_erapor).startsWith('TEMP_'));
     if (byNama){
@@ -844,7 +850,6 @@ const supaStore = {
     if (error) throw error;
     return data || { mapel_id: mapelId, rombel_key: rombelKey, nilai_map: {}, tp_meta: null };
   },
-  /* Simpan nilai secara aman (merge dengan data terbaru di server agar pengerjaan bersamaan tidak saling menimpa) */
   async simpanNilaiMapelRombel(mapelId, rombelKey, nilaiMapLokal, tpMeta){
     const terbaru = await this.ambilNilaiMapelRombel(mapelId, rombelKey);
     const merged = Object.assign({}, terbaru.nilai_map || {}, nilaiMapLokal || {});
@@ -926,8 +931,9 @@ const supaStore = {
   },
   async imporBackup(data){
     if (!data || !Array.isArray(data.mapel)) throw new Error('File cadangan (.json) tidak valid.');
-    // Migrasi data lokal (termasuk template Excel & TP & nilai yang sudah diinput) ke Supabase!
     const mapelIdMap = new Map();
+
+    toast('1/4 Mengunggah template mata pelajaran ke Supabase...', false, true);
     for (const m of data.mapel){
       let newId;
       if (m.template_b64){
@@ -942,6 +948,7 @@ const supaStore = {
       if (newId) mapelIdMap.set(m.id, newId);
     }
 
+    toast('2/4 Menyimpan referensi pembelajaran & siswa...', false, true);
     if (Array.isArray(data.pembelajaran) && data.pembelajaran.length){
       await this.simpanPembelajaran(data.pembelajaran.map(p => ({
         mapelNama: p.mapel_nama || p.mapelNama,
@@ -955,18 +962,28 @@ const supaStore = {
         nama: s.nama, nis: s.nis, nisn: s.nisn, jk: s.jk, tingkat: s.tingkat, namaKelas: s.nama_kelas || s.namaKelas
       })));
     }
+
+    toast('3/4 Mengunggah master rombel & kelas...', false, true);
     for (const r of (data.rombel || [])){
       if (r.template_b64){
         const info = await bacaMasterRombel(b64ToBuf(r.template_b64));
         await this.simpanMasterRombel(b64ToBuf(r.template_b64), info);
       }
     }
+
+    toast('4/4 Menyimpan seluruh Tujuan Pembelajaran (TP) & nilai...', false, true);
+    const tpToInsert = [];
     for (const t of (data.tp || [])){
       const targetMapelId = mapelIdMap.get(t.mapel_id);
       if (targetMapelId && bersihkan(t.teks)){
-        await sb.from('tp').insert({ mapel_id: targetMapelId, tingkat: t.tingkat, semester: t.semester, teks: bersihkan(t.teks) });
+        tpToInsert.push({ mapel_id: targetMapelId, tingkat: t.tingkat, semester: t.semester, teks: bersihkan(t.teks) });
       }
     }
+    if (tpToInsert.length){
+      const { error: eTp } = await sb.from('tp').insert(tpToInsert);
+      if (eTp) throw eTp;
+    }
+
     for (const nm of (data.nilai_mapel || [])){
       const targetMapelId = mapelIdMap.get(nm.mapel_id);
       if (targetMapelId && nm.rombel_key){
@@ -1084,21 +1101,22 @@ async function unduhBackup(){
 }
 
 function unggahBackup(){
-  const inp = h('input', {
-    type: 'file', accept: '.json', hidden: true,
-    onchange: async () => {
-      const f = inp.files && inp.files[0]; inp.remove();
+  bukaFilePicker({
+    accept: '.json,application/json',
+    multiple: false,
+    onSelect: async (files) => {
+      const f = files[0];
       if (!f) return;
       await aman(async () => {
+        toast('Membaca file cadangan...', false, true);
         const teks = await f.text();
         const data = JSON.parse(teks);
         await store.imporBackup(data);
-        toast('Seluruh data cadangan berhasil dipulihkan!');
+        toast('Seluruh data cadangan berhasil dipulihkan ke online!');
         await mulai();
       }, 'Gagal memulihkan cadangan:');
     }
   });
-  document.body.append(inp); inp.click();
 }
 
 /* Unggah banyak Template TP sekaligus */
@@ -1186,19 +1204,11 @@ async function muatNilaiAktif(){
 }
 
 function pilihFileTunggal(onFile){
-  const inp = h('input', {
-    type: 'file', accept: '.xlsx,.xls', hidden: true,
-    onchange: () => { if (inp.files && inp.files[0]) onFile(inp.files[0]); inp.remove(); }
-  });
-  document.body.append(inp); inp.click();
+  bukaFilePicker({ accept: '.xlsx,.xls', multiple: false, onSelect: (files) => onFile(files[0]) });
 }
 
 function pilihBanyakFile(onFiles){
-  const inp = h('input', {
-    type: 'file', accept: '.xlsx', multiple: true, hidden: true,
-    onchange: () => { if (inp.files && inp.files.length) onFiles([...inp.files]); inp.remove(); }
-  });
-  document.body.append(inp); inp.click();
+  bukaFilePicker({ accept: '.xlsx', multiple: true, onSelect: (files) => onFiles(files) });
 }
 
 function render(){
