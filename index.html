@@ -2131,7 +2131,7 @@ function renderTP(app){
         h('div', { class: 'row' },
           h('button', { class: 'primary', onclick: tambahTP }, ikon('plus'), 'Tambah TP'),
           h('span', { id: 'status', class: 'status' }, S.status)),
-        h('button', { onclick: eksporTP }, ikon('file-spreadsheet'), 'Ekspor TP ke Format e-Rapor (.xlsx)'))),
+        null)),
     h('p', { class: 'hint' }, 'Setiap perubahan tersimpan otomatis. TP yang diisi di sini otomatis muncul sebagai kolom penilaian pada menu "2. Input Nilai Rapor".')
   );
 }
@@ -2388,7 +2388,7 @@ function renderNilai(app){
           h('button', { class: 'sm', onclick: () => setSemuaOptimal(rombel, tpMeta) }, ikon('check-check'), 'Isi Cepat: Semua TP Optimal (T)'),
           h('span', { id: 'status', class: 'status' }, S.status)
         ),
-        h('button', { class: 'primary', onclick: () => eksporNilai(rombel, tpMeta) }, ikon('file-spreadsheet'), 'Ekspor Nilai ' + mapel.nama + ' (' + rombel.nama_kelas + ')')
+        null
       )
     ),
     h('p', { class: 'hint' }, 'Aturan validasi e-Rapor: Klik tombol kolom TP (T = Sangat Optimal, R = Perlu Peningkatan). Jika nilai < 100, wajib ada minimal 1 "R" dan 1 "T". Jika nilai = 100, tidak boleh ada "R".')
@@ -2742,11 +2742,70 @@ function renderAdminLihatTPNilai(app){
     });
   }
 
+  const btnEksporTPAdmin = h('button', {
+    class: 'sm primary',
+    type: 'button',
+    onclick: async () => {
+      if (S.tinjauMapelId === 'ALL'){
+        toast('Pilih satu mata pelajaran terlebih dahulu untuk mengekspor file TP (.xlsx).', true);
+        return;
+      }
+      const m = mapelById.get(S.tinjauMapelId) || S.mapel.find(x => String(x.id) === String(S.tinjauMapelId));
+      if (!m) return;
+      const prevMapelId = S.mapelId;
+      const prevTp = S.tp;
+      S.mapelId = m.id;
+      S.tp = (S.adminTpSemua || []).filter(x => String(x.mapel_id) === String(m.id) && !x.ditandai_hapus);
+      await eksporTP();
+      S.mapelId = prevMapelId;
+      S.tp = prevTp;
+    }
+  }, ikon('file-spreadsheet'), 'Ekspor TP (.xlsx)');
+
+  const selRombelAdmin = h('select', { id: 'adminEksporRombel' },
+    S.rombelList.map(r => h('option', { value: r.id, selected: r.id === S.rombelKey }, r.nama_kelas + ' (Smt ' + r.semester + ')'))
+  );
+
+  const btnEksporNilaiAdmin = h('button', {
+    class: 'sm primary',
+    type: 'button',
+    onclick: async () => {
+      if (S.tinjauMapelId === 'ALL'){
+        toast('Pilih satu mata pelajaran terlebih dahulu untuk mengekspor file nilai (.xlsx).', true);
+        return;
+      }
+      const m = mapelById.get(S.tinjauMapelId) || S.mapel.find(x => String(x.id) === String(S.tinjauMapelId));
+      const rKey = selRombelAdmin.value || S.rombelKey;
+      const rObj = S.rombelList.find(x => x.id === rKey);
+      if (!m || !rObj) return;
+      const tpMapel = (S.adminTpSemua || []).filter(x => String(x.mapel_id) === String(m.id) && !x.ditandai_hapus);
+      const entry = (S.adminNilaiSemua || []).find(x => String(x.mapel.id) === String(m.id) && x.rombel.id === rObj.id);
+      const rec = entry ? entry.data : await store.ambilNilaiMapelRombel(m.id, rObj.id);
+      const tpMeta = resolveTpMeta(m, rObj, tpMapel, rec);
+      if (!tpMeta.length){
+        toast('Belum ada TP untuk ' + m.nama + ' — Kelas ' + rObj.tingkat + ' Semester ' + rObj.semester + '.', true);
+        return;
+      }
+      const prevMapelId = S.mapelId;
+      const prevNilaiAktif = S.nilaiAktif;
+      S.mapelId = m.id;
+      S.nilaiAktif = rec;
+      await eksporNilai(rObj, tpMeta);
+      S.mapelId = prevMapelId;
+      S.nilaiAktif = prevNilaiAktif;
+    }
+  }, ikon('file-spreadsheet'), 'Ekspor Nilai (.xlsx)');
+
   app.append(
     h('div', { class: 'card' },
-      h('h2', {}, 'Daftar Tujuan Pembelajaran (TP) — Mode Tinjau Admin'),
-      h('p', { class: 'hint', style: 'margin-bottom:12px' }, 'Admin tidak dapat menginput TP maupun nilai. Tombol Hapus TP hanya aktif jika TP sudah ditandai hapus oleh guru.'),
-      h('div', { class: 'row', style: 'justify-content:space-between;margin-bottom:14px' },
+      h('div', { class: 'row', style: 'justify-content:space-between;align-items:flex-start;margin-bottom:6px' },
+        h('div', {},
+          h('h2', {}, 'Daftar Tujuan Pembelajaran (TP) — Mode Tinjau Admin'),
+          h('p', { class: 'hint', style: 'margin:0' }, 'Admin tidak dapat menginput TP maupun nilai. Tombol Hapus TP hanya aktif jika TP sudah ditandai hapus oleh guru.')
+        ),
+        btnEksporTPAdmin
+      ),
+      h('div', { class: 'row', style: 'justify-content:space-between;margin-top:12px;margin-bottom:14px' },
         h('div', { style: 'min-width:240px' }, selMapel),
         chipFilter
       ),
@@ -2766,8 +2825,16 @@ function renderAdminLihatTPNilai(app){
         : h('p', { class: 'empty' }, S.tinjauFilter === 'FLAGGED' ? 'Tidak ada TP yang ditandai hapus oleh guru.' : 'Belum ada data TP tersimpan.')
     ),
     h('div', { class: 'card' },
-      h('h2', {}, 'Rekap Nilai Siswa — Mode Baca'),
-      h('p', { class: 'hint', style: 'margin-bottom:12px' }, 'Ringkasan jumlah siswa ternilai dan rata-rata nilai per mata pelajaran dan rombel.'),
+      h('div', { class: 'row', style: 'justify-content:space-between;align-items:flex-start;margin-bottom:12px' },
+        h('div', {},
+          h('h2', {}, 'Rekap Nilai Siswa — Mode Baca & Ekspor'),
+          h('p', { class: 'hint', style: 'margin:0' }, 'Ringkasan jumlah siswa ternilai dan rata-rata nilai per mata pelajaran dan rombel. Pilih mata pelajaran di atas lalu pilih kelas untuk ekspor.')
+        ),
+        S.rombelList.length ? h('div', { class: 'row' },
+          h('div', { style: 'min-width:170px' }, selRombelAdmin),
+          btnEksporNilaiAdmin
+        ) : null
+      ),
       rekapNilaiRows.length
         ? h('div', { class: 'tpwrap' }, h('table', {},
             h('thead', {}, h('tr', {},
