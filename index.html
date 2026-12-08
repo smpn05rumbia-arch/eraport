@@ -758,6 +758,34 @@ tr.tp-flagged { background: rgba(225, 29, 72, 0.04); }
     padding: 16px;
   }
 }
+
+/* Progres Inputan Compact (Matriks, Akordeon, Filter) */
+.progres-kpi { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.progres-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 12px; padding: 10px 12px; background: var(--bg-subtle); border: 1px solid var(--line); border-radius: 11px; }
+.progres-search { width: 210px !important; padding: 6.5px 10px !important; font-size: 13px !important; }
+.view-toggle { display: inline-flex; background: var(--bg-surface); border: 1px solid var(--line-strong); border-radius: 9px; padding: 2px; gap: 2px; }
+.view-toggle button { border: 0; background: transparent; padding: 5px 10px; font-size: 12px; border-radius: 7px; color: var(--muted); }
+.view-toggle button.active { background: var(--brand); color: var(--brand-ink); font-weight: 600; }
+.tbl-compact th { padding: 8px 10px; font-size: 10.5px; }
+.tbl-compact td { padding: 6px 10px; font-size: 13px; }
+.matriks-cell { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; min-width: 64px; padding: 4px 8px; border-radius: 8px; border: 1px solid transparent; cursor: pointer; transition: transform 0.12s, box-shadow 0.12s; line-height: 1.25; background: transparent; }
+.matriks-cell:hover { transform: translateY(-1px); box-shadow: var(--shadow-xs); border-color: var(--brand); }
+.matriks-cell .mc-pct { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.matriks-cell .mc-sub { font-size: 10.5px; opacity: 0.85; font-variant-numeric: tabular-nums; }
+.matriks-cell.ok { background: var(--ok-soft); color: var(--ok); }
+.matriks-cell.mid { background: var(--amber-soft); color: var(--amber); }
+.matriks-cell.zero { background: var(--warn-soft); color: var(--warn); }
+.matriks-cell.notp { background: var(--bg-subtle); color: var(--muted); border-color: var(--line); }
+.prog-wrap { display: flex; align-items: center; gap: 8px; min-width: 130px; }
+.prog-bar { flex: 1; height: 6px; background: var(--bg-subtle); border-radius: 999px; overflow: hidden; border: 1px solid var(--line); min-width: 56px; }
+.prog-fill { height: 100%; border-radius: 999px; transition: width 0.2s; }
+.prog-fill.ok { background: var(--ok); }
+.prog-fill.mid { background: var(--amber); }
+.prog-fill.zero { background: var(--warn); }
+.acc-row { cursor: pointer; }
+.acc-row td { font-weight: 600; }
+.acc-sub td { background: var(--bg-subtle); font-size: 12.5px; padding-top: 5px; padding-bottom: 5px; }
+.sub-muted { font-size: 11.5px; color: var(--muted); font-weight: 400; display: block; margin-top: 1px; }
 </style>
 </head>
 <body>
@@ -768,8 +796,8 @@ tr.tp-flagged { background: rgba(225, 29, 72, 0.04); }
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 const CONFIG = {
-  SUPABASE_URL: "https://odjlystznfuincznkgrq.supabase.co",
-  SUPABASE_ANON_KEY: "sb_publishable_-3ymhFW3N6XfDDQzU7XNfw_y2n9QE9D"
+  SUPABASE_URL: "",
+  SUPABASE_ANON_KEY: ""
 };
 const DEMO = !CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY;
 const AUTH_DOMAIN = "@smpn5rumbia.local";
@@ -1193,10 +1221,44 @@ function cekValidasiSiswa(rec, tpMeta){
 }
 
 /* ---------------- penyimpanan: DEMO (browser lokal) ---------------- */
+async function hashSandi(t){
+  const teks = 'uji-lokal:' + String(t || '');
+  try {
+    const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(teks));
+    return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('');
+  } catch (e){ return teks; }
+}
+const AKUN_AWAL_LOKAL = { username: 'operator', sandi: 'operator123' };
+const bersihUsername = (u) => String(u || '').trim().toLowerCase().replace(/[^a-z0-9._-]/g, '');
+
 const demoStore = {
-  async sesi(){ return { id: 'demo', email: 'lokal@smpn5rumbia.sch.id' }; },
-  async profil(){ return { id: 'demo', nama: 'Operator Lokal', role: 'operator' }; },
-  async login(){}, async keluar(){},
+  /* Akun uji lokal: hanya tersimpan di browser ini, bukan sistem login yang aman. */
+  async _akun(){
+    let a = LS.get('demo_akun', null);
+    if (!Array.isArray(a) || !a.length){
+      a = [{ id: 'u_operator', username: AKUN_AWAL_LOKAL.username, nama: 'Operator Lokal', role: 'operator', sandi: await hashSandi(AKUN_AWAL_LOKAL.sandi) }];
+      LS.set('demo_akun', a);
+    }
+    return a;
+  },
+  async sesi(){
+    const id = LS.get('demo_sesi', null);
+    if (!id) return null;
+    const a = (await this._akun()).find(x => x.id === id);
+    return a ? { id: a.id, email: a.username + '@lokal' } : null;
+  },
+  async profil(uid){
+    const a = (await this._akun()).find(x => x.id === uid);
+    return a ? { id: a.id, nama: a.nama, role: a.role } : { id: uid, nama: 'Guru Mapel', role: 'guru' };
+  },
+  async login(username, sandi){
+    const u = bersihUsername(username);
+    if (!u) throw new Error('Username wajib diisi.');
+    const a = (await this._akun()).find(x => x.username === u);
+    if (!a || a.sandi !== await hashSandi(sandi)) throw new Error('Username atau kata sandi salah.');
+    LS.set('demo_sesi', a.id);
+  },
+  async keluar(){ try { localStorage.removeItem('demo_sesi'); } catch (e) {} },
 
   _m(){ return LS.get('demo_mapel', []); },
   async daftarMapel(){ return this._m().map(({ template_b64, ...m }) => m).sort((a, b) => a.nama.localeCompare(b.nama)); },
@@ -1330,9 +1392,31 @@ const demoStore = {
       siswa_ref: this._sr()
     };
   },
-  async daftarAkun(){ return [{ id: 'demo', nama: 'Operator Lokal', role: 'operator' }]; },
-  async buatAkunBaru(){ throw new Error('Pembuatan akun hanya aktif setelah terhubung ke Supabase online.'); },
-  async ubahRoleAkun(){},
+  async daftarAkun(){
+    return (await this._akun()).map(({ id, username, nama, role }) => ({ id, username, nama, role }))
+      .sort((a, b) => (a.role === b.role ? 0 : (a.role === 'operator' ? -1 : 1)) || a.nama.localeCompare(b.nama));
+  },
+  async buatAkunBaru(username, sandi, nama, role){
+    const u = bersihUsername(username);
+    if (!u || !sandi || sandi.length < 6) throw new Error('Username wajib diisi (huruf/angka tanpa spasi) dan kata sandi minimal 6 karakter.');
+    const all = await this._akun();
+    if (all.some(x => x.username === u)) throw new Error('Username "' + u + '" sudah dipakai.');
+    const r = role === 'operator' ? 'operator' : 'guru';
+    const baru = { id: 'u_' + u + '_' + Date.now().toString(36), username: u, role: r,
+      nama: bersihkan(nama) || (r === 'operator' ? 'Operator Sekolah' : 'Guru Mapel SMPN 5 Rumbia'), sandi: await hashSandi(sandi) };
+    all.push(baru);
+    if (!LS.set('demo_akun', all)) throw new Error('Gagal menyimpan akun di browser.');
+    return { id: baru.id };
+  },
+  async ubahRoleAkun(uid, role){
+    const all = await this._akun();
+    const a = all.find(x => x.id === uid);
+    if (!a) return;
+    if (a.role === 'operator' && role !== 'operator' && all.filter(x => x.role === 'operator').length < 2)
+      throw new Error('Harus ada minimal satu akun Operator.');
+    a.role = role === 'operator' ? 'operator' : 'guru';
+    LS.set('demo_akun', all);
+  },
   async imporBackup(data){
     if (!data || !Array.isArray(data.mapel)) throw new Error('File cadangan (.json) tidak valid.');
     LS.set('demo_mapel', data.mapel || []);
@@ -1794,6 +1878,170 @@ async function unggahReferensiSekolah(file){
   }, 'Impor referensi gagal:');
 }
 
+/* ---------------- TARIK LANGSUNG DARI DAPODIK (program lokal, khusus mode lokal) ---------------- */
+async function ambilDapodik(nm){
+  let res;
+  try { res = await fetch('/api/' + nm); }
+  catch (e){ throw new Error('Program lokal tidak aktif. Buka aplikasi lewat Jalankan_Eraport_Dapodik.bat (alamat localhost:8601).'); }
+  const t = await res.text();
+  if (!res.ok) throw new Error(nm + ' -> HTTP ' + res.status + ': ' + t.slice(0, 160));
+  let j; try { j = JSON.parse(t); } catch (e){ throw new Error(nm + ' bukan JSON.'); }
+  const rows = Array.isArray(j) ? j : (j && j.rows) || [];
+  if (j && j.results != null && rows.length < j.results) throw new Error(nm + ': baris terbaca kurang dari results, data mungkin terpotong.');
+  return rows;
+}
+
+async function tarikDariDapodik(){
+  if ((S.pembelajaran.length || S.siswaRef.length) &&
+      !confirm('Tarik dari Dapodik akan MENGGANTI seluruh daftar siswa aktif (' + S.siswaRef.length + ') dan daftar pembelajaran (' + S.pembelajaran.length + ') di aplikasi ini. Template, TP, dan nilai tidak disentuh. Lanjutkan?')) return;
+  await aman(async () => {
+    toast('Menarik data dari Dapodik...', false, true);
+    const rombel = await ambilDapodik('getRombonganBelajar');
+    const siswa = await ambilDapodik('getPesertaDidik');
+    let gtkRows = [];
+    let guruTerbaca = true;
+    try { gtkRows = await ambilDapodik('getGtk'); } catch (e){ guruTerbaca = false; console.warn(e); }
+
+    const pd = new Map(siswa.map(x => [x.peserta_didik_id, x]));
+    const guru = new Map();
+    rombel.forEach(r => { if (r.ptk_id && r.ptk_id_str) guru.set(r.ptk_id, bersihkan(r.ptk_id_str)); });
+    gtkRows.forEach(g => {
+      const nm = bersihkan(g.nama || g.nama_ptk || '');
+      if (!nm) return;
+      if (g.ptk_id) guru.set(g.ptk_id, nm);
+      if (g.ptk_terdaftar_id) guru.set(g.ptk_terdaftar_id, nm);
+      [].concat(g.ptk_terdaftar || []).forEach(t => {
+        if (t && typeof t === 'object'){ if (t.ptk_terdaftar_id) guru.set(t.ptk_terdaftar_id, nm); if (t.ptk_id) guru.set(t.ptk_id, nm); }
+      });
+    });
+
+    const refSiswa = [], pemb = [], sudah = new Set(), biodata = [], hilangIds = [];
+    rombel.forEach(r => {
+      const namaKelas = normKelas(r.nama);
+      const tingkat = Number(r.tingkat_pendidikan_id) || deteksiTingkat(namaKelas);
+      if (String(r.jenis_rombel) === '1'){
+        (r.anggota_rombel || []).forEach(a => {
+          const s = pd.get(a.peserta_didik_id);
+          if (!s){ hilangIds.push(a.peserta_didik_id); return; }
+          if (sudah.has(a.peserta_didik_id)) return;
+          sudah.add(a.peserta_didik_id);
+          biodata.push({ ...s, _kelas: namaKelas, _tingkat: tingkat });
+          refSiswa.push({
+            nama: bersihkan(s.nama), nis: bersihkan(s.nipd), nisn: bersihkan(s.nisn), jk: bersihkan(s.jenis_kelamin),
+            ttl: [bersihkan(s.tempat_lahir), bersihkan(s.tanggal_lahir)].filter(Boolean).join(', '),
+            agama: bersihkan(s.agama_id_str), tingkat, namaKelas
+          });
+        });
+      }
+      (r.pembelajaran || []).forEach(p => {
+        pemb.push({
+          mapelNama: bersihkan(p.nama_mata_pelajaran || p.mata_pelajaran_id_str || '-'),
+          tingkat, namaKelas,
+          guruNama: guru.get(p.ptk_id) || guru.get(p.ptk_terdaftar_id) || ''
+        });
+      });
+    });
+    if (!refSiswa.length || !pemb.length) throw new Error('Data Dapodik kosong: siswa ' + refSiswa.length + ', pembelajaran ' + pemb.length + '. Tidak ada yang diganti.');
+
+    refSiswa.sort((a, b) => a.tingkat - b.tingkat || a.namaKelas.localeCompare(b.namaKelas) || a.nama.localeCompare(b.nama));
+    refSiswa.forEach((x, i) => { x.no = i + 1; });
+    pemb.sort((a, b) => a.tingkat - b.tingkat || a.namaKelas.localeCompare(b.namaKelas) || a.mapelNama.localeCompare(b.mapelNama));
+
+    await store.simpanSiswaRef(refSiswa);
+    await store.simpanPembelajaran(pemb);
+    await store.upsertMapelReferensi([...new Set(pemb.map(x => x.mapelNama))].map(nama => ({ nama })));
+    S.siswaRef = await store.daftarSiswaRef();
+    S.pembelajaran = await store.daftarPembelajaran();
+    S.mapel = await store.daftarMapel();
+    if (!S.mapelId && S.mapel.length) S.mapelId = S.mapel[0].id;
+    const kosong = pemb.filter(x => !x.guruNama).length;
+    const tanpaKelas = siswa.filter(x => !sudah.has(x.peserta_didik_id)).length;
+    const simpanBio = LS.set('demo_biodata', { waktu: new Date().toISOString(), totalPD: siswa.length, masuk: biodata.length, tanpaKelas, hilang: hilangIds.length, rows: biodata });
+    if (!simpanBio) console.warn('Biodata lengkap tidak muat di penyimpanan browser.');
+    toast('Dari Dapodik: ' + refSiswa.length + ' siswa, ' + pemb.length + ' pembelajaran' +
+      (guruTerbaca ? (kosong ? ' (' + kosong + ' tanpa guru).' : ', semua guru terisi.') : '. Data guru tidak terbaca, hanya wali kelas yang terisi.'), kosong > 0 || !guruTerbaca);
+    await muatKonteks(); render();
+  }, 'Tarik dari Dapodik gagal:');
+}
+
+/* ---------------- KARTU KELENGKAPAN DATA SISWA DARI DAPODIK (uji lokal) ---------------- */
+const FIELD_BIODATA = [
+  ['nama','Nama'],['nipd','NIS'],['nisn','NISN'],['nik','NIK'],['jenis_kelamin','Jenis kelamin'],['tempat_lahir','Tempat lahir'],
+  ['tanggal_lahir','Tanggal lahir'],['agama_id_str','Agama'],['alamat_jalan','Alamat'],['rt','RT'],['rw','RW'],
+  ['desa_kelurahan','Desa/Kelurahan'],['kecamatan','Kecamatan'],['kode_pos','Kode pos'],['nomor_telepon_seluler','No. HP'],
+  ['nama_ayah','Nama ayah'],['pekerjaan_ayah_id_str','Pekerjaan ayah'],['nama_ibu','Nama ibu'],['pekerjaan_ibu_id_str','Pekerjaan ibu'],
+  ['nama_wali','Nama wali'],['pekerjaan_wali_id_str','Pekerjaan wali'],['sekolah_asal','Sekolah asal'],['tanggal_masuk_sekolah','Tanggal masuk']
+];
+const nilaiKosong = (v) => v == null || (typeof v === 'string' && !v.trim()) || (Array.isArray(v) && !v.length);
+const teksNilai = (v) => (v != null && typeof v === 'object') ? JSON.stringify(v) : String(v == null ? '' : v);
+function tabelSederhana(kepala, baris){
+  return h('div', { class: 'tpwrap' }, h('table', {},
+    h('thead', {}, h('tr', {}, ...kepala.map(k => h('th', {}, k)))),
+    h('tbody', {}, ...baris.map(b => h('tr', {}, ...b.map(c => h('td', {}, c)))))));
+}
+function unduhBiodataDapodik(B){
+  const rows = B.rows.map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, teksNilai(v)])));
+  const tgl = new Date().toISOString().slice(0, 10);
+  let blob, nama;
+  if (window.XLSX){
+    const ws = XLSX.utils.json_to_sheet(rows), wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Siswa');
+    XLSX.writeFile(wb, 'biodata_siswa_dapodik_' + tgl + '.xlsx');
+    return;
+  }
+  blob = new Blob([JSON.stringify(rows, null, 2)], { type: 'application/json' });
+  nama = 'biodata_siswa_dapodik_' + tgl + '.json';
+  const a = h('a', { href: URL.createObjectURL(blob), download: nama });
+  document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+function kartuBiodataDapodik(){
+  const B = LS.get('demo_biodata', null);
+  const kartu = h('div', { class: 'card' }, h('h2', {}, '3b. Kelengkapan Data Siswa dari Dapodik (uji lokal)'));
+  if (!B || !Array.isArray(B.rows) || !B.rows.length){
+    kartu.append(h('p', { class: 'hint' }, 'Belum ada data. Klik Tarik dari Dapodik di kartu 3 terlebih dulu.'));
+    return kartu;
+  }
+  const n = B.rows.length;
+  kartu.append(
+    h('p', { class: 'hint', style: 'margin-bottom:10px' }, 'Menunjukkan apa saja yang benar-benar dikirim Dapodik untuk tiap siswa, dan berapa yang terisi. Data ini hanya ada di browser ini.'),
+    h('div', { class: 'row', style: 'flex-wrap:wrap;gap:8px;margin-bottom:12px' },
+      h('span', { class: 'status' }, 'Peserta didik di Dapodik: ' + B.totalPD),
+      h('span', { class: 'status' }, 'Masuk ke kelas: ' + B.masuk),
+      h('span', { class: 'status' }, 'Tanpa rombel kelas: ' + B.tanpaKelas),
+      h('span', { class: 'status' }, 'Anggota rombel tanpa data siswa: ' + B.hilang))
+  );
+  if (B.tanpaKelas || B.hilang) kartu.append(h('p', { class: 'msg err', style: 'margin-bottom:10px' },
+    (B.tanpaKelas ? B.tanpaKelas + ' siswa ada di daftar peserta didik tetapi tidak masuk rombel kelas mana pun, jadi tidak ikut diimpor. ' : '') +
+    (B.hilang ? B.hilang + ' anggota rombel tidak punya data di daftar peserta didik (kemungkinan sudah keluar atau pindah) dan diabaikan.' : '')));
+
+  const hitung = (k) => B.rows.reduce((t, r) => t + (nilaiKosong(r[k]) ? 0 : 1), 0);
+  const ada = (k) => B.rows.some(r => Object.prototype.hasOwnProperty.call(r, k));
+  kartu.append(h('h3', { style: 'margin:14px 0 6px' }, 'Kolom yang biasa dipakai untuk cover dan biodata rapor'),
+    tabelSederhana(['Data', 'Nama kolom Dapodik', 'Terisi'], FIELD_BIODATA.map(([k, label]) => {
+      if (!ada(k)) return [label, k, 'tidak dikirim Dapodik'];
+      const t = hitung(k);
+      return [label, k, t + ' dari ' + n + (t === n ? ' (lengkap)' : '')];
+    })));
+
+  const semua = [...new Set(B.rows.flatMap(r => Object.keys(r)))].filter(k => !k.startsWith('_')).sort();
+  kartu.append(h('details', { style: 'margin-top:14px' },
+    h('summary', { style: 'cursor:pointer;font-weight:600' }, 'Semua kolom yang dikirim Dapodik (' + semua.length + ' kolom)'),
+    tabelSederhana(['Kolom', 'Terisi'], semua.map(k => [k, hitung(k) + ' dari ' + n]))));
+
+  const sel = h('select', {}, h('option', { value: '' }, 'Pilih siswa untuk melihat semua datanya…'),
+    ...B.rows.map((r, i) => h('option', { value: String(i) }, bersihkan(r.nama) + ' (' + (r._kelas || '-') + ')')));
+  const detail = h('div', { style: 'margin-top:8px' });
+  sel.addEventListener('change', () => {
+    detail.replaceChildren();
+    if (sel.value === '') return;
+    const r = B.rows[+sel.value];
+    detail.append(tabelSederhana(['Kolom', 'Isi'], Object.keys(r).filter(k => !k.startsWith('_')).sort().map(k => [k, nilaiKosong(r[k]) ? '(kosong)' : teksNilai(r[k])])));
+  });
+  kartu.append(h('div', { style: 'margin-top:14px' }, sel, detail),
+    h('div', { style: 'margin-top:12px' }, h('button', { onclick: () => unduhBiodataDapodik(B) }, ikon('download'), 'Unduh biodata lengkap')));
+  return kartu;
+}
+
 async function muatKonteks(){
   S.rombelList = await store.daftarRombel();
   const rel = mapelAktif() ? rombelRelevanUntukMapel(mapelAktif()) : S.rombelList;
@@ -1890,7 +2138,9 @@ function tampilLogin(pesan){
     h('label', { class: 'f', for: 'pw' }, 'Kata Sandi'), sandi,
     h('div', { style: 'height:20px' }),
     h('button', { class: 'primary', type: 'submit', style: 'width:100%;padding:11px' }, 'Masuk ke Aplikasi'),
-    h('p', { class: 'hint', style: 'text-align:center;margin-top:16px' }, 'Seluruh guru dapat login bersamaan menggunakan akun Guru Bersama dari perangkat masing-masing.')
+    h('p', { class: 'hint', style: 'text-align:center;margin-top:16px' }, DEMO
+      ? 'MODE UJI LOKAL. Akun awal: username ' + AKUN_AWAL_LOKAL.username + ', kata sandi ' + AKUN_AWAL_LOKAL.sandi + '. Akun guru dibuat dari menu Data Master setelah masuk sebagai operator.'
+      : 'Seluruh guru dapat login bersamaan menggunakan akun Guru Bersama dari perangkat masing-masing.')
   );
   root.append(h('div', { class: 'login-shell' }, form));
   refreshIcons();
@@ -1979,13 +2229,13 @@ function render(){
         h('div', { class: 'sb-user-role' }, operator ? 'Operator / Admin' : 'Guru Mapel')
       )
     ),
-    !DEMO ? h('button', {
+    h('button', {
       type: 'button',
       class: 'nav-btn',
       style: 'color:#fda4af',
       title: 'Keluar dari Aplikasi',
       onclick: async () => { await store.keluar(); location.reload(); }
-    }, ikon('log-out'), h('span', { class: 'nav-text' }, 'Keluar Akun')) : null
+    }, ikon('log-out'), h('span', { class: 'nav-text' }, 'Keluar Akun'))
   );
 
   const sidebar = h('aside', { class: 'sidebar' },
@@ -2485,11 +2735,13 @@ async function renderAtur(app){
       h('p', { class: 'hint', style: 'margin-bottom:12px' }, 'Impor file Daftar Pembelajaran.xlsx, Daftar Guru Aktif (2).xlsx, atau Daftar Siswa Aktif.xlsx dari e-Rapor.'),
       h('div', { class: 'row' },
         h('button', { onclick: () => pilihFileTunggal(unggahReferensiSekolah) }, ikon('upload'), 'Impor File Referensi (.xlsx)'),
+        DEMO ? h('button', { onclick: tarikDariDapodik }, ikon('download'), 'Tarik dari Dapodik') : null,
         h('span', { class: 'status' },
           'Tersimpan: ' + S.pembelajaran.length + ' rombel-mapel • ' + S.siswaRef.length + ' siswa referensi')
       ),
       tabelPembEl
     ),
+    DEMO ? kartuBiodataDapodik() : null,
     h('div', { class: 'card' },
       h('h2', {}, '4. Manajemen Akun Login Sekolah (Khusus Operator)'),
       h('p', { class: 'hint', style: 'margin-bottom:12px' }, 'Buat akun Guru Bersama (dipakai bersama oleh seluruh guru secara simultan) atau akun Operator tambahan langsung dari sini. Halaman login depan tetap tertutup bagi pihak luar.'),
@@ -2579,12 +2831,22 @@ async function muatSemuaTPAdmin(){
   S.adminNilaiSemua = hasil;
 }
 
+S.progresView = LS.get('erapor_progres_view', 'matriks');
+S.progresStatus = 'ALL'; // ALL | BELUM | NO_TP | SELESAI
+S.progresKelas = 'ALL';
+S.progresCari = '';
+S.progresExpanded = new Set();
+
 function renderAdminProgres(app){
-  const rows = [];
-  let totalValid = 0, totalSiswa = 0;
+  const mapelData = [];
+  let totalValid = 0, totalSiswa = 0, mapelTuntas = 0, noTpPairs = 0;
 
   for (const m of S.mapel){
     const relRombel = rombelRelevanUntukMapel(m);
+    const kelasList = [];
+    let mValid = 0, mTotal = 0, mTuntas = 0, mNoTp = 0;
+    const guruSet = new Set();
+
     for (const r of relRombel){
       const tpCocok = (S.adminTpSemua || []).filter(t =>
         t.mapel_id === m.id && t.tingkat === r.tingkat && t.semester === r.semester && bersihkan(t.teks)
@@ -2601,53 +2863,282 @@ function renderAdminProgres(app){
       }).length;
       const pct = siswaArr.length ? Math.round((validCount / siswaArr.length) * 100) : 0;
       const guruNama = cariGuruPengampu(m.nama, r.nama_kelas) || '-';
+      if (guruNama !== '-') guruSet.add(guruNama);
 
       totalValid += validCount;
       totalSiswa += siswaArr.length;
+      mValid += validCount;
+      mTotal += siswaArr.length;
+      if (tpCocok.length === 0){ mNoTp++; noTpPairs++; }
+      if (pct === 100 && siswaArr.length > 0 && tpCocok.length > 0) mTuntas++;
 
-      rows.push({ mapelNama: m.nama, rombelNama: r.nama_kelas, sem: r.semester, guruNama, jmlTp: tpCocok.length, terisiCount, validCount, totalCount: siswaArr.length, pct });
+      kelasList.push({
+        rombelId: r.id, rombelNama: r.nama_kelas, sem: r.semester,
+        guruNama, jmlTp: tpCocok.length, terisiCount, validCount, totalCount: siswaArr.length, pct
+      });
     }
+
+    const mPct = mTotal ? Math.round((mValid / mTotal) * 100) : 0;
+    const isTuntas = kelasList.length > 0 && mTuntas === kelasList.length;
+    if (isTuntas) mapelTuntas++;
+
+    mapelData.push({
+      mapel: m,
+      kelasList,
+      guruRingkas: guruSet.size ? [...guruSet].join(', ') : '-',
+      mValid, mTotal, mPct, mTuntas, mNoTp, isTuntas
+    });
   }
 
   const totalPct = totalSiswa ? Math.round((totalValid / totalSiswa) * 100) : 0;
   const flaggedCount = (S.adminTpSemua || []).filter(t => t.ditandai_hapus).length;
 
+  const kpiStrip = h('div', { class: 'progres-kpi' },
+    h('span', { class: 'stat-pill' }, 'Valid Keseluruhan: ', h('b', {}, totalValid + '/' + totalSiswa + ' (' + totalPct + '%)')),
+    h('span', { class: 'stat-pill' }, 'Mapel Tuntas: ', h('b', {}, mapelTuntas + '/' + mapelData.length)),
+    noTpPairs > 0 ? h('button', {
+      type: 'button',
+      class: 'chip',
+      'aria-pressed': S.progresStatus === 'NO_TP',
+      onclick: () => { S.progresStatus = S.progresStatus === 'NO_TP' ? 'ALL' : 'NO_TP'; renderBody(); }
+    }, 'Belum Ada TP: ', h('b', {}, noTpPairs)) : null,
+    flaggedCount > 0 ? h('button', {
+      type: 'button',
+      class: 'sm',
+      style: 'border-color:var(--warn);color:var(--warn)',
+      onclick: async () => { S.tab = 'tinjau'; S.tinjauFilter = 'FLAGGED'; await aman(muatSemuaTPAdmin); render(); }
+    }, ikon('flag'), flaggedCount + ' TP Ditandai Hapus') : null
+  );
+
+  const inpCari = h('input', {
+    type: 'text',
+    class: 'progres-search',
+    placeholder: 'Cari mapel atau guru…',
+    value: S.progresCari,
+    oninput: (e) => { S.progresCari = e.target.value; renderBody(); }
+  });
+
+  const selKelas = S.rombelList.length ? h('select', {
+    style: 'width:auto;padding:6px 10px;font-size:12.5px',
+    onchange: (e) => { S.progresKelas = e.target.value; renderBody(); }
+  },
+    h('option', { value: 'ALL', selected: S.progresKelas === 'ALL' }, 'Semua Kelas'),
+    S.rombelList.map(r => h('option', { value: r.id, selected: S.progresKelas === r.id }, r.nama_kelas + ' (Smt ' + r.semester + ')'))
+  ) : null;
+
+  const statusWrap = h('div', { class: 'chips' });
+  const viewWrap = h('div', { class: 'view-toggle' });
+  const bodyBox = h('div', {});
+
+  const bukaTinjauMapel = async (mapelId) => {
+    S.tab = 'tinjau';
+    S.tinjauMapelId = mapelId;
+    S.tinjauFilter = 'ALL';
+    await aman(muatSemuaTPAdmin);
+    render();
+  };
+
+  function renderToolbarControls(){
+    statusWrap.replaceChildren(
+      ...[
+        ['ALL', 'Semua'],
+        ['BELUM', 'Belum Tuntas'],
+        ['NO_TP', 'Belum Ada TP'],
+        ['SELESAI', 'Selesai 100%']
+      ].map(([val, lbl]) => h('button', {
+        type: 'button',
+        class: 'chip',
+        style: 'padding:5px 11px;font-size:12px',
+        'aria-pressed': S.progresStatus === val,
+        onclick: () => { S.progresStatus = val; renderBody(); }
+      }, lbl))
+    );
+
+    viewWrap.replaceChildren(
+      h('button', {
+        type: 'button',
+        class: S.progresView === 'matriks' ? 'active' : '',
+        title: 'Tampilan Matriks (1 baris per mapel)',
+        onclick: () => { S.progresView = 'matriks'; LS.set('erapor_progres_view', 'matriks'); renderBody(); }
+      }, ikon('grid-3x3'), 'Matriks'),
+      h('button', {
+        type: 'button',
+        class: S.progresView === 'akordeon' ? 'active' : '',
+        title: 'Tampilan Daftar Lipat per Mapel',
+        onclick: () => { S.progresView = 'akordeon'; LS.set('erapor_progres_view', 'akordeon'); renderBody(); }
+      }, ikon('list-tree'), 'Daftar Lipat')
+    );
+  }
+
+  function renderBody(){
+    renderToolbarControls();
+    const q = bersihkan(S.progresCari).toLowerCase();
+
+    const filtered = mapelData.map(md => {
+      const kelasSubset = S.progresKelas === 'ALL'
+        ? md.kelasList
+        : md.kelasList.filter(k => k.rombelId === S.progresKelas);
+      if (!kelasSubset.length) return null;
+
+      if (q){
+        const cocokMapel = md.mapel.nama.toLowerCase().includes(q);
+        const cocokGuru = md.guruRingkas.toLowerCase().includes(q) || kelasSubset.some(k => k.guruNama.toLowerCase().includes(q));
+        if (!cocokMapel && !cocokGuru) return null;
+      }
+
+      const anyNoTp = kelasSubset.some(k => k.jmlTp === 0);
+      const allSelesai = kelasSubset.every(k => k.pct === 100 && k.totalCount > 0 && k.jmlTp > 0);
+      if (S.progresStatus === 'BELUM' && allSelesai) return null;
+      if (S.progresStatus === 'NO_TP' && !anyNoTp) return null;
+      if (S.progresStatus === 'SELESAI' && !allSelesai) return null;
+
+      return { ...md, kelasSubset };
+    }).filter(Boolean);
+
+    if (!filtered.length){
+      bodyBox.replaceChildren(h('p', { class: 'empty' }, mapelData.length ? 'Tidak ada data yang cocok dengan filter saat ini.' : 'Belum ada data mata pelajaran atau kelas yang terdaftar.'));
+      refreshIcons();
+      return;
+    }
+
+    if (S.progresView === 'matriks'){
+      const kolomRombel = S.progresKelas === 'ALL'
+        ? S.rombelList
+        : S.rombelList.filter(r => r.id === S.progresKelas);
+
+      const head = h('tr', {},
+        h('th', {}, 'No'),
+        h('th', {}, 'Mata Pelajaran'),
+        kolomRombel.map(r => h('th', { style: 'text-align:center' }, r.nama_kelas + ' (S' + r.semester + ')')),
+        h('th', { style: 'text-align:center' }, 'Total')
+      );
+
+      const bodyRows = filtered.map((md, idx) => {
+        const byRombel = new Map(md.kelasSubset.map(k => [k.rombelId, k]));
+        const totalCls = md.mPct === 100 && md.mTotal > 0 && md.mNoTp === 0 ? 'ok' : (md.mPct > 0 ? 'role-op' : 'wait');
+
+        return h('tr', {},
+          h('td', { class: 'n' }, idx + 1),
+          h('td', {},
+            h('div', { style: 'font-weight:600;cursor:pointer', title: 'Klik untuk tinjau TP & Nilai', onclick: () => bukaTinjauMapel(md.mapel.id) }, md.mapel.nama),
+            h('span', { class: 'sub-muted' }, md.guruRingkas)
+          ),
+          kolomRombel.map(r => {
+            const k = byRombel.get(r.id);
+            if (!k) return h('td', { style: 'text-align:center;color:var(--muted)' }, '—');
+            const tip = 'Guru: ' + k.guruNama + ' | ' + k.jmlTp + ' TP | Terisi: ' + k.terisiCount + '/' + k.totalCount + ' | Valid: ' + k.validCount + '/' + k.totalCount;
+            if (k.jmlTp === 0){
+              return h('td', { style: 'text-align:center' },
+                h('button', { type: 'button', class: 'matriks-cell notp', title: tip + ' (Belum ada TP)', onclick: () => bukaTinjauMapel(md.mapel.id) },
+                  h('span', { class: 'mc-pct' }, '0 TP'),
+                  h('span', { class: 'mc-sub' }, 'kosong')
+                )
+              );
+            }
+            const cls = (k.pct === 100 && k.totalCount > 0) ? 'ok' : (k.pct > 0 ? 'mid' : 'zero');
+            return h('td', { style: 'text-align:center' },
+              h('button', { type: 'button', class: 'matriks-cell ' + cls, title: tip, onclick: () => bukaTinjauMapel(md.mapel.id) },
+                h('span', { class: 'mc-pct' }, k.pct + '%'),
+                h('span', { class: 'mc-sub' }, k.validCount + '/' + k.totalCount)
+              )
+            );
+          }),
+          h('td', { style: 'text-align:center' }, h('span', { class: 'badge ' + totalCls }, md.mPct + '%'))
+        );
+      });
+
+      bodyBox.replaceChildren(
+        h('div', { class: 'tpwrap' }, h('table', { class: 'tbl-compact' }, h('thead', {}, head), h('tbody', {}, bodyRows))),
+        h('p', { class: 'hint' }, 'Arahkan kursor ke sel kelas untuk detail guru & jumlah TP. Klik sel untuk langsung membuka tab Lihat TP & Nilai.')
+      );
+    } else {
+      const head = h('tr', {},
+        h('th', { style: 'width:32px' }, ''),
+        h('th', {}, 'Mata Pelajaran & Guru'),
+        h('th', { style: 'text-align:center' }, 'TP / Kelas'),
+        h('th', {}, 'Nilai & Progres Valid'),
+        h('th', { style: 'text-align:center' }, 'Aksi')
+      );
+
+      const allTr = [];
+      filtered.forEach((md) => {
+        const isOpen = S.progresExpanded.has(md.mapel.id) || (S.progresCari.trim() !== '' && filtered.length <= 4);
+        const fillCls = md.mPct === 100 && md.mTotal > 0 ? 'ok' : (md.mPct > 0 ? 'mid' : 'zero');
+
+        allTr.push(h('tr', {
+          class: 'acc-row',
+          onclick: () => {
+            if (S.progresExpanded.has(md.mapel.id)) S.progresExpanded.delete(md.mapel.id);
+            else S.progresExpanded.add(md.mapel.id);
+            renderBody();
+          }
+        },
+          h('td', { style: 'text-align:center;color:var(--muted)' }, ikon(isOpen ? 'chevron-down' : 'chevron-right')),
+          h('td', {},
+            md.mapel.nama,
+            h('span', { class: 'sub-muted' }, md.guruRingkas)
+          ),
+          h('td', { style: 'text-align:center' },
+            h('span', { class: 'badge ' + (md.isTuntas ? 'ok' : 'wait') }, md.mTuntas + '/' + md.kelasSubset.length + ' tuntas')
+          ),
+          h('td', {},
+            h('div', { class: 'prog-wrap' },
+              h('div', { class: 'prog-bar' }, h('div', { class: 'prog-fill ' + fillCls, style: 'width:' + md.mPct + '%' })),
+              h('span', { style: 'font-size:12px;font-weight:700;min-width:74px;font-variant-numeric:tabular-nums' }, md.mPct + '% (' + md.mValid + '/' + md.mTotal + ')')
+            )
+          ),
+          h('td', { style: 'text-align:center' },
+            h('button', {
+              type: 'button',
+              class: 'sm ghost',
+              onclick: (e) => { e.stopPropagation(); bukaTinjauMapel(md.mapel.id); }
+            }, 'Tinjau')
+          )
+        ));
+
+        if (isOpen){
+          md.kelasSubset.forEach(k => {
+            const kFillCls = k.pct === 100 && k.totalCount > 0 ? 'ok' : (k.pct > 0 ? 'mid' : 'zero');
+            allTr.push(h('tr', { class: 'acc-sub' },
+              h('td', {}),
+              h('td', { style: 'padding-left:22px' },
+                h('b', {}, k.rombelNama + ' (Smt ' + k.sem + ')'),
+                h('span', { class: 'sub-muted' }, 'Guru: ' + k.guruNama)
+              ),
+              h('td', { style: 'text-align:center' },
+                h('span', { class: 'badge ' + (k.jmlTp > 0 ? 'ok' : 'wait') }, k.jmlTp + ' TP')
+              ),
+              h('td', {},
+                h('div', { class: 'prog-wrap' },
+                  h('div', { class: 'prog-bar' }, h('div', { class: 'prog-fill ' + kFillCls, style: 'width:' + k.pct + '%' })),
+                  h('span', { style: 'font-size:12px;font-variant-numeric:tabular-nums' }, k.pct + '% (Valid ' + k.validCount + '/' + k.totalCount + ', Isi ' + k.terisiCount + ')')
+                )
+              ),
+              h('td', {})
+            ));
+          });
+        }
+      });
+
+      bodyBox.replaceChildren(
+        h('div', { class: 'tpwrap' }, h('table', { class: 'tbl-compact' }, h('thead', {}, head), h('tbody', {}, allTr))),
+        h('p', { class: 'hint' }, 'Klik baris mata pelajaran untuk membuka atau menutup rincian per kelas.')
+      );
+    }
+
+    refreshIcons();
+  }
+
+  renderBody();
+
   app.append(
     h('div', { class: 'card' },
-      h('div', { class: 'row', style: 'justify-content:space-between;margin-bottom:14px' },
-        h('div', {},
-          h('h2', {}, 'Rekap Progres Inputan TP & Nilai'),
-          h('p', { class: 'hint', style: 'margin:0' }, 'Menu admin tidak menyediakan form input TP maupun nilai; halaman ini khusus memantau kelengkapan inputan guru.')
-        ),
-        h('div', { class: 'row' },
-          h('span', { class: 'stat-pill' }, 'Kelengkapan Valid: ', h('b', {}, totalValid + '/' + totalSiswa + ' (' + totalPct + '%)')),
-          flaggedCount > 0 ? h('button', {
-            class: 'sm',
-            style: 'border-color:var(--warn);color:var(--warn)',
-            onclick: async () => { S.tab = 'tinjau'; S.tinjauFilter = 'FLAGGED'; await aman(muatSemuaTPAdmin); render(); }
-          }, ikon('flag'), flaggedCount + ' TP Ditandai Hapus') : null
-        )
+      kpiStrip,
+      h('div', { class: 'progres-toolbar' },
+        h('div', { class: 'row', style: 'gap:8px' }, inpCari, selKelas, statusWrap),
+        viewWrap
       ),
-      rows.length ? h('div', { class: 'tpwrap' }, h('table', {},
-        h('thead', {}, h('tr', {},
-          h('th', {}, 'No'),
-          h('th', {}, 'Mata Pelajaran'),
-          h('th', {}, 'Kelas'),
-          h('th', {}, 'Guru Pengampu'),
-          h('th', { style: 'text-align:center' }, 'Jumlah TP'),
-          h('th', { style: 'text-align:center' }, 'Nilai Terisi'),
-          h('th', { style: 'text-align:center' }, 'Progres Valid')
-        )),
-        h('tbody', {}, rows.map((x, i) => h('tr', {},
-          h('td', { class: 'n' }, i + 1),
-          h('td', { style: 'font-weight:600' }, x.mapelNama),
-          h('td', {}, x.rombelNama + ' (Smt ' + x.sem + ')'),
-          h('td', {}, x.guruNama),
-          h('td', { style: 'text-align:center' }, h('span', { class: 'badge ' + (x.jmlTp > 0 ? 'ok' : 'wait') }, x.jmlTp + ' TP')),
-          h('td', { style: 'text-align:center' }, x.terisiCount + '/' + x.totalCount),
-          h('td', { style: 'text-align:center' }, h('span', { class: 'badge ' + (x.pct === 100 && x.totalCount > 0 ? 'ok' : (x.pct > 0 ? 'role-op' : 'wait')) }, x.pct + '% (' + x.validCount + '/' + x.totalCount + ')'))
-        )))
-      )) : h('p', { class: 'empty' }, 'Belum ada data mata pelajaran atau kelas yang terdaftar.')
+      bodyBox
     )
   );
 }
