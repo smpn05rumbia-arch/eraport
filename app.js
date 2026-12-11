@@ -1183,17 +1183,121 @@ async function unggahReferensiSekolah(file){
   }, 'Impor referensi gagal:');
 }
 
-/* ---------------- TARIK LANGSUNG DARI DAPODIK (program lokal, khusus mode lokal) ---------------- */
+/* ---------------- TARIK LANGSUNG DARI DAPODIK (via Jembatan Lokal localhost:8601) ---------------- */
 async function ambilDapodik(nm){
   let res;
   try { res = await fetch('/api/' + nm); }
-  catch (e){ throw new Error('Program lokal tidak aktif. Buka aplikasi lewat Jalankan_Eraport_Dapodik.bat (alamat localhost:8601).'); }
+  catch (e){ throw new Error('Jembatan lokal Dapodik tidak aktif. Jalankan file Jalankan_Eraport_Dapodik.bat lalu buka http://localhost:8601.'); }
   const t = await res.text();
-  if (!res.ok) throw new Error(nm + ' -> HTTP ' + res.status + ': ' + t.slice(0, 160));
-  let j; try { j = JSON.parse(t); } catch (e){ throw new Error(nm + ' bukan JSON.'); }
+  let j; try { j = JSON.parse(t); } catch (e){ j = null; }
+  if (!res.ok){
+    const msg = (j && j.error) ? j.error : ('HTTP ' + res.status + ': ' + t.slice(0, 160));
+    throw new Error(nm + ' -> ' + msg);
+  }
+  if (!j) throw new Error(nm + ' bukan JSON.');
   const rows = Array.isArray(j) ? j : (j && j.rows) || [];
   if (j && j.results != null && rows.length < j.results) throw new Error(nm + ': baris terbaca kurang dari results, data mungkin terpotong.');
   return rows;
+}
+
+async function cekStatusBridge(){
+  if (location.protocol === 'file:') return null;
+  try {
+    const res = await fetch('/api/status', { cache: 'no-store' });
+    if (!res.ok) return null;
+    const j = await res.json();
+    return j && j.bridge ? j : null;
+  } catch (e){
+    return null;
+  }
+}
+
+async function bukaModalDapodik(){
+  const status = await cekStatusBridge();
+  if (!status){
+    const modal = bukaModal('Hubungkan ke Dapodik Lokal', [
+      h('p', { class: 'msg info' }, 'Untuk menarik data langsung dari aplikasi Dapodik di komputer sekolah, aplikasi ini perlu dibuka melalui Jembatan Lokal (port 8601).'),
+      h('ol', { style: 'margin:10px 0 12px 18px;line-height:1.7' },
+        h('li', {}, 'Buka folder project e-Rapor (tempat file ', h('b', {}, 'index.html'), ' & ', h('b', {}, 'app.js'), ' berada).'),
+        h('li', {}, 'Klik dua kali file ', h('b', {}, 'Jalankan_Eraport_Dapodik.bat'), '.'),
+        h('li', {}, 'Browser otomatis membuka ', h('b', {}, 'http://localhost:8601'), ' (tetap terhubung ke ', DEMO ? 'Mode Lokal' : 'Supabase Online', ').'),
+        h('li', {}, 'Login sebagai Operator lalu klik ', h('b', {}, 'Tarik dari Dapodik'), ' untuk menyinkronkan Siswa, Rombel, Mapel & Guru langsung ke database.')
+      ),
+      h('p', { class: 'hint' }, 'Catatan: Pastikan aplikasi Dapodik di laptop/server sekolah sudah berjalan dan Anda sudah membuat Token Web Service di menu Pengaturan → Web Service pada Dapodik.')
+    ], [
+      h('button', { type: 'button', class: 'primary', onclick: () => modal.close() }, 'Mengerti')
+    ]);
+    return;
+  }
+
+  const inpUrl = h('input', { type: 'text', value: status.dapodikUrl || 'http://localhost:5774', placeholder: 'http://localhost:5774' });
+  const inpNpsn = h('input', { type: 'text', value: status.npsn || '', placeholder: 'Contoh: 4031xxxx' });
+  const inpToken = h('input', { type: 'password', value: '', placeholder: status.hasToken ? '(Token tersimpan — isi jika ingin mengganti)' : 'Tempel Token Web Service Dapodik' });
+  const statusBox = h('div', { style: 'margin-top:10px' },
+    status.configured
+      ? h('span', { class: 'badge ok' }, 'Konfigurasi tersimpan • NPSN: ' + status.npsn)
+      : h('span', { class: 'badge warn' }, 'Belum dikonfigurasi: isi NPSN & Token Dapodik terlebih dahulu')
+  );
+
+  const simpanConfig = async () => {
+    const res = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dapodikUrl: inpUrl.value, npsn: inpNpsn.value, token: inpToken.value })
+    });
+    const j = await res.json();
+    if (!res.ok) throw new Error(j.error || 'Gagal menyimpan konfigurasi');
+    return j;
+  };
+
+  const btnUji = h('button', { type: 'button' }, ikon('plug-zap'), 'Simpan & Uji Koneksi');
+  const btnTarik = h('button', { type: 'button', class: 'primary' }, ikon('download'), 'Tarik & Simpan ke ' + (DEMO ? 'Lokal' : 'Supabase Online'));
+
+  const modal = bukaModal('Sinkronisasi Langsung Dapodik Lokal', [
+    h('p', { class: 'hint', style: 'margin-top:0;margin-bottom:12px' }, 'Ambil otomatis data Peserta Didik, Biodata Rapor, Rombongan Belajar, Mapel, dan Guru Pengampu dari WebService Dapodik (', h('b', {}, 'Pengaturan → Web Service'), ' di Dapodik).'),
+    h('div', { style: 'margin-bottom:10px' }, h('label', { class: 'f' }, 'Alamat Server Dapodik'), inpUrl),
+    h('div', { class: 'grid2', style: 'margin-bottom:10px' },
+      h('div', {}, h('label', { class: 'f' }, 'NPSN Sekolah'), inpNpsn),
+      h('div', {}, h('label', { class: 'f' }, 'Token Web Service Dapodik'), inpToken)
+    ),
+    statusBox
+  ], [
+    h('button', { type: 'button', onclick: () => modal.close() }, 'Tutup'),
+    btnUji,
+    btnTarik
+  ]);
+
+  btnUji.onclick = async () => {
+    btnUji.disabled = true; btnUji.textContent = 'Menguji…';
+    try {
+      await simpanConfig();
+      const res = await fetch('/api/test', { cache: 'no-store' });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error || 'Gagal terhubung ke Dapodik');
+      const rows = Array.isArray(j) ? j : (j && j.rows) || [];
+      const sekolah = rows[0] ? (rows[0].nama || rows[0].npsn || 'Dapodik') : 'Dapodik';
+      statusBox.replaceChildren(h('span', { class: 'badge ok' }, 'Terhubung ke: ' + sekolah));
+      toast('Koneksi Dapodik berhasil: ' + sekolah);
+    } catch (e){
+      statusBox.replaceChildren(h('span', { class: 'badge err' }, e.message || e));
+      toast(e.message || e, true);
+    }
+    btnUji.disabled = false;
+    btnUji.replaceChildren(ikon('plug-zap'), 'Simpan & Uji Koneksi');
+    refreshIcons();
+  };
+
+  btnTarik.onclick = async () => {
+    btnTarik.disabled = true;
+    try {
+      await simpanConfig();
+      modal.close();
+      await tarikDariDapodik();
+    } catch (e){
+      toast(e.message || e, true);
+      btnTarik.disabled = false;
+    }
+  };
 }
 
 async function tarikDariDapodik(){
@@ -1301,9 +1405,9 @@ function unduhBiodataDapodik(B){
 }
 function kartuBiodataDapodik(){
   const B = LS.get('demo_biodata', null);
-  const kartu = h('div', { class: 'card' }, h('h2', {}, '3b. Kelengkapan Data Siswa dari Dapodik (uji lokal)'));
+  const kartu = h('div', { class: 'card' }, h('h2', {}, '3b. Kelengkapan Biodata Siswa (Hasil Tarik Dapodik)'));
   if (!B || !Array.isArray(B.rows) || !B.rows.length){
-    kartu.append(h('p', { class: 'hint' }, 'Belum ada data. Klik Tarik dari Dapodik di kartu 3 terlebih dulu.'));
+    kartu.append(h('p', { class: 'hint' }, 'Belum ada data biodata Dapodik. Klik Tarik dari Dapodik untuk mengambil biodata lengkap siswa.'));
     return kartu;
   }
   const n = B.rows.length;
@@ -2530,13 +2634,13 @@ async function renderAtur(app){
       h('p', { class: 'hint', style: 'margin-bottom:12px' }, 'Impor file Daftar Pembelajaran.xlsx, Daftar Guru Aktif (2).xlsx, atau Daftar Siswa Aktif.xlsx dari e-Rapor.'),
       h('div', { class: 'row' },
         h('button', { onclick: () => pilihFileTunggal(unggahReferensiSekolah) }, ikon('upload'), 'Impor File Referensi (.xlsx)'),
-        DEMO ? h('button', { onclick: tarikDariDapodik }, ikon('download'), 'Tarik dari Dapodik') : null,
+        h('button', { class: 'primary', onclick: bukaModalDapodik }, ikon('refresh-ccw'), 'Tarik dari Dapodik'),
         h('span', { class: 'status' },
           'Tersimpan: ' + S.pembelajaran.length + ' rombel-mapel • ' + S.siswaRef.length + ' siswa referensi')
       ),
       tabelPembEl
     ),
-    DEMO ? kartuBiodataDapodik() : null,
+    (DEMO || LS.get('demo_biodata', null)) ? kartuBiodataDapodik() : null,
     h('div', { class: 'card' },
       h('h2', {}, '4. Manajemen Akun Login Sekolah (Khusus Operator)'),
       h('p', { class: 'hint', style: 'margin-bottom:12px' }, 'Buat akun Guru Bersama (dipakai bersama oleh seluruh guru secara simultan) atau akun Operator tambahan langsung dari sini. Halaman login depan tetap tertutup bagi pihak luar.'),
@@ -3716,6 +3820,7 @@ function renderSiswa(app){
         ),
         h('div', { class: 'row' },
           operator ? h('button', { class: 'sm primary', onclick: () => bukaModalSiswaForm(null, kelasListUnik) }, ikon('user-plus'), 'Tambah Siswa') : null,
+          operator ? h('button', { class: 'sm', onclick: bukaModalDapodik }, ikon('plug-zap'), 'Tarik dari Dapodik') : null,
           (operator && jmlHanyaRombel > 0) ? h('button', { class: 'sm', onclick: sinkronKeSiswaRef }, ikon('refresh-ccw'), 'Sinkronkan ' + jmlHanyaRombel + ' Siswa ke DB') : null,
           operator ? h('button', { class: 'sm', onclick: () => pilihFileTunggal(unggahReferensiSekolah) }, ikon('upload'), 'Impor Siswa (.xlsx)') : null,
           h('button', { class: 'sm', onclick: () => eksporSiswaExcel(tampil) }, ikon('download'), 'Ekspor Excel')
@@ -3890,6 +3995,29 @@ function bukaDetailSiswa(siswa){
   const nilaiTerisi = rekap.filter(x => x.rec && x.rec.nilai !== '' && x.rec.nilai != null && !isNaN(+x.rec.nilai));
   const avg = nilaiTerisi.length ? (nilaiTerisi.reduce((a, b) => a + (+b.rec.nilai), 0) / nilaiTerisi.length).toFixed(1) : '-';
 
+  const B = LS.get('demo_biodata', null);
+  const bio = (B && Array.isArray(B.rows))
+    ? B.rows.find(r => (siswa.nisn && bersihkan(r.nisn) === bersihkan(siswa.nisn)) || normNama(r.nama) === normNama(siswa.nama))
+    : null;
+
+  const bioSection = bio ? h('details', { style: 'margin-bottom:12px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg-subtle)' },
+    h('summary', { style: 'cursor:pointer;font-weight:700;font-size:13px;color:var(--brand)' }, 'Biodata Lengkap Siswa (Dari Dapodik)'),
+    h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px 14px;margin-top:10px;font-size:12.5px' },
+      [
+        ['Tempat, Tgl Lahir', [bio.tempat_lahir, bio.tanggal_lahir].filter(Boolean).join(', ')],
+        ['NIK', bio.nik],
+        ['Agama', bio.agama_id_str],
+        ['No. HP', bio.nomor_telepon_seluler],
+        ['Alamat', [bio.alamat_jalan, bio.rt ? ('RT ' + bio.rt) : '', bio.rw ? ('RW ' + bio.rw) : '', bio.desa_kelurahan, bio.kecamatan].filter(Boolean).join(', ')],
+        ['Nama Ayah', [bio.nama_ayah, bio.pekerjaan_ayah_id_str ? '(' + bio.pekerjaan_ayah_id_str + ')' : ''].filter(Boolean).join(' ')],
+        ['Nama Ibu', [bio.nama_ibu, bio.pekerjaan_ibu_id_str ? '(' + bio.pekerjaan_ibu_id_str + ')' : ''].filter(Boolean).join(' ')],
+        ['Nama Wali', [bio.nama_wali, bio.pekerjaan_wali_id_str ? '(' + bio.pekerjaan_wali_id_str + ')' : ''].filter(Boolean).join(' ')],
+        ['Sekolah Asal', bio.sekolah_asal],
+        ['Tanggal Masuk', bio.tanggal_masuk_sekolah]
+      ].map(([lbl, val]) => h('div', {}, h('span', { style: 'color:var(--muted)' }, lbl + ': '), h('b', {}, val || '-')))
+    )
+  ) : null;
+
   const body = [
     h('div', { class: 'stats-strip' },
       h('span', { class: 'stat-pill' }, 'Kelas: ', h('b', {}, siswa.namaKelas || '-')),
@@ -3898,6 +4026,7 @@ function bukaDetailSiswa(siswa){
       h('span', { class: 'stat-pill' }, 'Mapel Ternilai: ', h('b', {}, nilaiTerisi.length + '/' + rekap.length)),
       h('span', { class: 'stat-pill' }, 'Rata-rata: ', h('b', {}, avg))
     ),
+    bioSection,
     rekap.length
       ? h('div', { class: 'tpwrap', style: 'max-height:52vh' }, h('table', { class: 'tbl-compact' },
           h('thead', {}, h('tr', {},
