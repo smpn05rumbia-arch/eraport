@@ -1588,6 +1588,7 @@ function render(){
     nilai: ['2. Input Nilai Rapor Siswa', 'Pengisian nilai akhir, ketercapaian TP, analisis KKTP, dan preview deskripsi'],
     rombel: ['Data Rombel & Pembelajaran', 'Daftar rombongan belajar, anggota kelas, rasio L/P, dan pembagian tugas guru'],
     siswa: ['Data Induk Siswa', 'Direktori lengkap peserta didik, status sinkronisasi rombel, dan rekap nilai per siswa'],
+    bukuinduk: ['Buku Induk Siswa', 'Data permanen siswa dari Dapodik, dilengkapi sekolah, beserta riwayat kelas dan nilai'],
     leger: ['Leger Nilai & Preview Rapor', 'Rekap nilai lintas mata pelajaran per rombel, peringkat, ekspor Excel, dan cetak rapor'],
     atur: ['Data Master, Referensi & Cadangan', 'Pengaturan template e-Rapor, pembagian tugas guru, akun, dan cadangan data']
   };
@@ -1637,6 +1638,7 @@ function render(){
         h('div', { class: 'nav-group-label' }, 'Data Akademik'),
         navBtn('rombel', 'school', 'Data Rombel', S.rombelList.length ? String(S.rombelList.length) : '', () => bukaTab('rombel', true)),
         navBtn('siswa', 'users', 'Data Siswa', jmlSiswaBadge, () => bukaTab('siswa', true)),
+        navBtn('bukuinduk', 'book-user', 'Buku Induk', '', () => { BI.buka = null; bukaTab('bukuinduk', false); }),
         navBtn('leger', 'table-2', 'Leger & Rapor', '', () => bukaTab('leger', true)),
         h('div', { class: 'nav-group-label' }, 'Administrasi'),
         navBtn('atur', 'database', 'Master & Cadangan', '', () => bukaTab('atur', false))
@@ -1761,6 +1763,7 @@ function render(){
     renderLeger(workspace);
   } else if (operator){
     if (S.tab === 'atur') renderAtur(workspace);
+    else if (S.tab === 'bukuinduk') renderBukuInduk(workspace);
     else if (S.tab === 'tinjau') renderAdminLihatTPNilai(workspace);
     else renderAdminProgres(workspace);
   } else if (!S.mapel.length){
@@ -4263,7 +4266,7 @@ async function mulai(){
   S.mapelId = S.mapel.length ? S.mapel[0].id : null;
   await muatKonteks();
   if (S.profil.role === 'operator'){
-    if (!['beranda', 'progres', 'tinjau', 'rombel', 'siswa', 'leger', 'atur'].includes(S.tab)) S.tab = 'beranda';
+    if (!['beranda', 'progres', 'tinjau', 'rombel', 'siswa', 'bukuinduk', 'leger', 'atur'].includes(S.tab)) S.tab = 'beranda';
   } else {
     if (!['beranda', 'tp', 'nilai', 'rombel', 'siswa', 'leger'].includes(S.tab)) S.tab = 'beranda';
   }
