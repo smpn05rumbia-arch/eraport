@@ -266,6 +266,7 @@ function biHalamanDaftar(app){
       kpi('Kelengkapan', rata + '%', 'Rata-rata siswa aktif', 'list-checks', rata >= 90 ? 'ok' : 'amber')),
     jml('perlu_konfirmasi') ? h('p', { class: 'msg info' }, jml('perlu_konfirmasi') + ' siswa tidak lagi ditemukan di Dapodik. Buka datanya dan tentukan: lulus, pindah, keluar, atau tetap aktif. ',
       h('button', { class: 'sm', onclick: () => { BI.status = 'perlu_konfirmasi'; BI.kelas = BI.tahun = 'ALL'; render(); } }, 'Tampilkan')) : null,
+    BI.siswa.length && biKopKurang(BI.pengaturan).length ? h('p', { class: 'msg info' }, 'Kop lembar cetak belum lengkap: ' + biKopKurang(BI.pengaturan).join(', ') + '. ', biTombol('sm', null, 'Lengkapi', biModalPengaturan)) : null,
     h('div', { class: 'card' },
       h('div', { class: 'card-head' },
         h('div', {}, h('h2', {}, 'Buku Induk Siswa (' + tampil.length + ' siswa)'), h('p', { class: 'hint', style: 'margin:0' }, 'Klik nama siswa untuk melengkapi data dan mencetak lembarnya.')),
@@ -635,8 +636,7 @@ async function biTarik(){
       if (!l || l.kelas !== x.kelas) semester.push(x);
     });
     const muatan = { siswa, semester, riwayat };
-    if (sekolah && !BI.pengaturan.nama_sekolah) muatan.pengaturan = { ...BI.pengaturan, nama_sekolah: biTeks(sekolah.nama), npsn: biTeks(sekolah.npsn),
-      alamat: [sekolah.alamat_jalan, sekolah.desa_kelurahan, sekolah.kecamatan].map(biTeks).filter(Boolean).join(', '), kabupaten: biTeks(sekolah.kabupaten_kota) };
+    if (sekolah && !BI.pengaturan.nama_sekolah) muatan.pengaturan = { ...biKopDapodik(sekolah), ...Object.fromEntries(Object.entries(BI.pengaturan).filter(([, v]) => v)) };
     if (!siswa.length && !semester.length && !muatan.pengaturan){ m.close(); toast('Tidak ada perubahan. Buku induk sudah sesuai Dapodik.'); return; }
     await biStore().simpan(muatan);
     await biMuat(); m.close(); render();
@@ -1079,11 +1079,86 @@ async function biImporNilai(file){
 }
 
 /* ---------------- pengaturan, ekspor, cadangan ---------------- */
+const BI_KOP = [
+  ['baris1', 'Baris 1 (pemerintah daerah)', 'PEMERINTAH KABUPATEN …'], ['baris2', 'Baris 2 (dinas)', 'DINAS PENDIDIKAN …'], ['nama_sekolah', 'Nama sekolah'], ['npsn', 'NPSN'], ['nss', 'NSS'],
+  ['alamat', 'Alamat', 'Jalan, desa, kecamatan'], ['kabupaten', 'Kabupaten/Kota'], ['provinsi', 'Provinsi'], ['kode_pos', 'Kode pos'], ['telepon', 'Telepon'], ['email', 'Email'], ['website', 'Website']
+];
+const BI_TTD = [['jabatan', 'Jabatan penanda tangan', 'Kepala Sekolah'], ['kepala', 'Nama kepala sekolah beserta gelar'], ['nip', 'NIP kepala sekolah'], ['tempat_ttd', 'Tempat tanda tangan', 'Rumbia']];
+/* Dipakai selama barisnya belum pernah diisi; bila sengaja dikosongkan, baris tidak dicetak. */
+const BI_KOP_AWAL = { baris1: 'PEMERINTAH KABUPATEN JENEPONTO', baris2: 'DINAS PENDIDIKAN DAN KEBUDAYAAN' };
+const biKopKurang = (P) => [['nama_sekolah', 'nama sekolah'], ['alamat', 'alamat'], ['kepala', 'nama kepala sekolah'], ['nip', 'NIP kepala sekolah']].filter(([k]) => !P[k]).map(x => x[1]);
+function biKopDapodik(d){
+  const kab = biTeks(d.kabupaten_kota), nama = kab.replace(/^(kab\.?|kabupaten|kota)\s+/i, '');
+  return { baris1: nama ? ('PEMERINTAH ' + (/^kota/i.test(kab) ? 'KOTA ' : 'KABUPATEN ') + nama).toUpperCase() : '', nama_sekolah: biTeks(d.nama), npsn: biTeks(d.npsn), nss: biTeks(d.nss),
+    alamat: [d.alamat_jalan, d.desa_kelurahan, d.kecamatan].map(biTeks).filter(Boolean).join(', '), kabupaten: kab, provinsi: biTeks(d.provinsi), kode_pos: biTeks(d.kode_pos),
+    telepon: biTeks(d.nomor_telepon), email: biTeks(d.email), website: biTeks(d.website).replace(/^https?:\/\//i, '') };
+}
+/* Nama kolom jabatan berbeda antarversi Dapodik, jadi seluruh kolom teks jabatan/jenis/tugas diperiksa. */
+function biCariKepsek(gtk){
+  const cocok = (g) => Object.entries(g).some(([k, v]) => /jenis_ptk|jabatan|tugas/i.test(k) && /kepala sekolah/i.test(typeof v === 'object' ? JSON.stringify(v) : String(v || '')) && !/wakil/i.test(typeof v === 'object' ? JSON.stringify(v) : String(v)));
+  return gtk.filter(cocok);
+}
+const biLogoSah = (t) => /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(t || '');
+/* Urutan: pemerintah daerah, dinas, nama sekolah (ketiganya 14pt tebal), alamat, lalu satu baris kecil NPSN & kontak. */
+function biKopHtml(asal){
+  const P = { ...BI_KOP_AWAL, ...asal }, e = (k) => biEsc(P[k]);
+  const logo = (k) => '<span class="lg">' + (biLogoSah(P[k]) ? '<img src="' + P[k] + '" alt="">' : '') + '</span>', ada = biLogoSah(P.logo_kiri) || biLogoSah(P.logo_kanan);
+  const alamat = [e('alamat'), e('kabupaten') || (P.alamat ? '' : 'Kabupaten Jeneponto'), e('provinsi'), P.kode_pos && 'Kode Pos ' + e('kode_pos')].filter(Boolean).join(', ');
+  const kontak = [P.npsn && 'NPSN ' + e('npsn'), P.nss && 'NSS ' + e('nss'), P.telepon && 'Telp. ' + e('telepon'), e('email'), e('website')].filter(Boolean).join(' • ');
+  return '<div class="kop' + (ada ? ' kl' : '') + '">' + (ada ? logo('logo_kiri') : '') + '<div class="kt">' + (P.baris1 ? '<div class="k1">' + e('baris1') + '</div>' : '') + (P.baris2 ? '<div class="k1">' + e('baris2') + '</div>' : '') +
+    '<b>' + (e('nama_sekolah') || 'UPT SMP Negeri Satap 5 Rumbia') + '</b>' + (alamat ? '<div>' + alamat + '</div>' : '') + (kontak ? '<div class="k3">' + kontak + '</div>' : '') + '</div>' + (ada ? logo('logo_kanan') : '') + '</div>';
+}
+async function biBacaLogo(f){
+  const url = URL.createObjectURL(f), img = new Image();
+  try {
+    img.src = url; try { await img.decode(); } catch (e){ throw new Error('Logo tidak dapat dibaca. Gunakan PNG atau JPG.'); }
+    const k = Math.min(1, 260 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k)); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/png');
+  } finally { URL.revokeObjectURL(url); }
+}
 function biModalPengaturan(){
-  const P = { ...BI.pengaturan };
-  const f = [['nama_sekolah', 'Nama sekolah'], ['npsn', 'NPSN'], ['alamat', 'Alamat'], ['kabupaten', 'Kabupaten/Kota'], ['tempat_ttd', 'Tempat tanda tangan'], ['kepala', 'Nama kepala sekolah'], ['nip', 'NIP kepala sekolah']];
-  const m = bukaModal('Kop dan Kepala Sekolah', [h('div', { class: 'grid2' }, f.map(([k, l]) => h('div', {}, h('label', { class: 'f' }, l), h('input', { type: 'text', 'aria-label': l, value: P[k] || '', oninput: (e) => { P[k] = bersihkan(e.target.value); } }))))],
-    [h('button', { type: 'button', onclick: () => m.close() }, 'Batal'), biTombol('primary', 'check', 'Simpan', async () => { await biSimpan({ pengaturan: P }, 'Pengaturan disimpan.'); m.close(); })]);
+  const P = { ...BI_KOP_AWAL, ...BI.pengaturan }, masukan = {}, usul = {};
+  const fr = h('iframe', { title: 'Pratinjau kop', style: 'width:100%;height:178px;border:1px solid var(--line);border-radius:8px;background:#fff' });
+  const lihat = () => { fr.srcdoc = '<!doctype html><meta charset="utf-8"><style>' + BI_CSS + 'body{background:#fff!important;padding:12px 18px!important}.t{text-align:right;font-size:9.5pt}</style>' + biKopHtml(P) +
+    '<div class="t">' + (biEsc(P.jabatan) || 'Kepala Sekolah') + ': <b>' + (biEsc(P.kepala) || '(belum diisi)') + '</b> — NIP ' + (biEsc(P.nip) || '(belum diisi)') + '</div>'; };
+  const kotak = ([k, l, ph]) => { const i = masukan[k] = h('input', { type: 'text', 'aria-label': l, value: P[k] || '', placeholder: ph || '', oninput: (e) => { P[k] = bersihkan(e.target.value); usul[k].replaceChildren(); lihat(); } }); usul[k] = h('div', { style: 'font-size:12px;margin-top:3px' });
+    return h('div', {}, h('label', { class: 'f' }, l), i, usul[k]); };
+  /* Isian kosong diisi langsung; yang berbeda hanya ditawarkan. */
+  const terapkan = (data, paksa) => { let n = 0; Object.entries(data).forEach(([k, v]) => { if (!v || !masukan[k]) return; usul[k].replaceChildren(); if (P[k] === v) return;
+    const pakai = () => { P[k] = v; masukan[k].value = v; usul[k].replaceChildren(); lihat(); };
+    if (!P[k] || paksa){ pakai(); n++; } else usul[k].append('Di Dapodik: ' + v + ' ', h('button', { type: 'button', class: 'sm ghost', style: 'padding:0 6px;color:var(--brand)', onclick: pakai }, 'Pakai')); }); lihat(); return n; };
+  const gtkBox = h('div', { style: 'margin-bottom:10px' });
+  const tarik = async () => {
+    const st = await cekStatusBridge();
+    if (!st) throw new Error('Tarik dari Dapodik hanya bisa di komputer sekolah lewat Jalankan_Eraport_Dapodik.bat. Di sini isian dapat diketik manual.');
+    if (!st.configured) throw new Error('Token Dapodik belum diisi. Buka Data Siswa > Tarik dari Dapodik untuk mengaturnya.');
+    const sk = (await ambilDapodik('getSekolah'))[0];
+    if (sk) terapkan(biKopDapodik(sk));
+    let gtk = [], galat = ''; try { gtk = (await ambilDapodik('getGtk')).filter(g => biTeks(g.nama)); } catch (e){ galat = e.message || String(e); }
+    if (!gtk.length){ gtkBox.replaceChildren(h('p', { class: 'msg err' }, 'Data GTK tidak terbaca, jadi kepala sekolah perlu diketik manual. ' + galat)); return; }
+    gtk.sort((a, b) => biTeks(a.nama).localeCompare(biTeks(b.nama)));
+    const data = (g) => ({ kepala: biTeks(g.nama), nip: biIsi('nip', g.nip) }), calon = biCariKepsek(gtk), satu = calon.length === 1 ? calon[0] : null;
+    const sel = h('select', { 'aria-label': 'Pilih kepala sekolah dari Dapodik', onchange: (e) => { if (e.target.value !== '') pilih(gtk[+e.target.value], true); } }, h('option', { value: '' }, 'Pilih nama…'), gtk.map((g, i) => h('option', { value: i, selected: g === satu }, biTeks(g.nama))));
+    const nipKosong = h('div', { class: 'hint' });
+    const pilih = (g, paksa) => { terapkan(data(g), paksa); if (paksa && !data(g).nip){ P.nip = ''; masukan.nip.value = ''; lihat(); } nipKosong.textContent = data(g).nip ? '' : 'NIP tidak terisi di Dapodik untuk nama ini. Ketik manual, atau tulis "-" bila tidak ada.'; };
+    gtkBox.replaceChildren(h('div', { class: 'msg info' }, h('label', { class: 'f' }, 'Kepala sekolah dari Dapodik'), sel, h('div', { class: 'hint' }, satu ? 'Ditemukan otomatis dari jabatan di Dapodik. Pastikan sudah benar.' : (calon.length ? 'Ada ' + calon.length + ' orang berjabatan kepala sekolah: ' + calon.map(g => biTeks(g.nama)).join(', ') + '. Pilih salah satu.' : 'Dapodik tidak menandai siapa kepala sekolahnya. Pilih namanya dari daftar.')), nipKosong));
+    if (satu) pilih(satu, false);
+    toast('Data sekolah ditarik. Periksa, tambahkan gelar bila perlu, lalu simpan.');
+  };
+  const logo = (k, l) => { const w = h('div', {}), isi = () => { w.replaceChildren(h('label', { class: 'f' }, l), h('div', { class: 'row' }, biLogoSah(P[k]) ? h('img', { src: P[k], alt: l, style: 'height:48px;max-width:70px;object-fit:contain' }) : h('span', { class: 'status' }, 'Belum ada'),
+      h('button', { type: 'button', class: 'sm', 'aria-label': 'Unggah ' + l, onclick: () => bukaFilePicker({ accept: 'image/png,image/jpeg,image/webp', onSelect: ([f]) => aman(async () => { P[k] = await biBacaLogo(f); isi(); lihat(); }) }) }, P[k] ? 'Ganti' : 'Unggah'),
+      P[k] ? h('button', { type: 'button', class: 'sm ghost danger', onclick: () => { delete P[k]; isi(); lihat(); } }, 'Hapus') : null)); }; isi(); return w; };
+  const judul = (t) => h('h2', { style: 'font-size:14px;margin:16px 0 8px' }, t);
+  const m = bukaModal('Kop dan Kepala Sekolah', [
+    h('div', { class: 'row', style: 'justify-content:space-between;margin-bottom:10px' }, h('p', { class: 'hint', style: 'margin:0;flex:1 1 300px' }, 'Dipakai di lembar cetak buku induk. Isian yang masih kosong diisi dari Dapodik; yang sudah Anda isi tidak ditimpa.'), biTombol('sm primary', 'download', 'Isi dari Dapodik', tarik)),
+    fr, judul('Kepala sekolah'), gtkBox, h('div', { class: 'grid2' }, BI_TTD.map(kotak)), judul('Kop sekolah'), h('div', { class: 'grid2' }, BI_KOP.map(kotak)), judul('Logo'), h('div', { class: 'grid2' }, logo('logo_kiri', 'Logo kiri (kabupaten)'), logo('logo_kanan', 'Logo kanan (sekolah)'))],
+    [h('button', { type: 'button', onclick: () => m.close() }, 'Batal'), biTombol('primary', 'check', 'Simpan', async () => {
+      const nip = (P.nip || '').replace(/\s/g, '');
+      if (/^\d+$/.test(nip) && nip.length !== 18 && !confirm('NIP biasanya 18 digit, yang diisi ' + nip.length + ' digit. Tetap simpan?')) return;
+      await biSimpan({ pengaturan: P }, 'Kop dan kepala sekolah disimpan.'); m.close();
+    })], true);
+  lihat();
 }
 function biEkspor(list){
   if (!window.XLSX) throw new Error('Pustaka Excel belum termuat.');
@@ -1117,10 +1192,10 @@ function biPulihkan(){
 }
 
 /* ---------------- lembar cetak A4 ---------------- */
-const BI_CSS = `@page{size:A4;margin:12mm 14mm}*{box-sizing:border-box}body{margin:0;font:10.5pt/1.32 Arial,Helvetica,sans-serif;color:#000;background:#fff}
+const BI_CSS = `@page{size:A4;margin:10mm 14mm}*{box-sizing:border-box}body{margin:0;font:10.5pt/1.24 Arial,Helvetica,sans-serif;color:#000;background:#fff}
 .lembar{page-break-after:always;break-after:page}.lembar:last-child{page-break-after:auto;break-after:auto}
-.kop{text-align:center;border-bottom:3px double #000;padding-bottom:6px;margin-bottom:8px}.kop b{font-size:13pt;text-transform:uppercase}.kop div{font-size:9.5pt}
-h1{font-size:12.5pt;text-align:center;margin:6px 0 2px}.no{text-align:center;margin-bottom:8px}h2{font-size:10.5pt;margin:9px 0 3px;background:#eee;padding:2px 6px;-webkit-print-color-adjust:exact;print-color-adjust:exact;break-after:avoid}
+.kop{text-align:center;border-bottom:3px double #000;padding-bottom:4px;margin-bottom:5px}.kop b{font-size:14pt;text-transform:uppercase}.kop div{font-size:9.5pt}.kop .k1{font-size:14pt;font-weight:700;line-height:1.2;text-transform:uppercase}.kop .k3{font-size:8.5pt}.kop b{display:block;line-height:1.2}.kop.kl{display:grid;grid-template-columns:22mm 1fr 22mm;align-items:center}.lg img{max-width:20mm;max-height:22mm}
+h1{font-size:12.5pt;text-align:center;margin:4px 0 1px}.no{text-align:center;margin-bottom:4px}h2{font-size:10.5pt;margin:6px 0 2px;background:#eee;padding:2px 6px;-webkit-print-color-adjust:exact;print-color-adjust:exact;break-after:avoid}
 .dua{display:grid;grid-template-columns:1fr 1fr;column-gap:18px}.dua div{display:grid;grid-template-columns:42% 58%;break-inside:avoid;padding:.6px 0}.dua .p{grid-column:1/-1;grid-template-columns:21% 79%}
 .dua span:last-child{overflow-wrap:anywhere}.dua span:last-child:before{content:": "}
 .atas{display:grid;grid-template-columns:1fr 30mm;gap:10px}.atas .dua{grid-template-columns:1fr}.foto{width:30mm;height:40mm;border:1px solid #000;display:grid;place-items:center;font-size:9pt;margin-top:9px}.foto img{width:100%;height:100%;object-fit:cover}
@@ -1130,7 +1205,7 @@ table{width:100%;border-collapse:collapse;font-size:9.5pt}th,td{border:1px solid
 function biLembar(s, smt, foto, P){
   const v = (k) => { const t = biNilai(s, k); if (k === 'jenis_kelamin') return t === 'L' ? 'Laki-laki' : (t === 'P' ? 'Perempuan' : ''); return /^tanggal_/.test(k) ? biTglIndo(t) : t; };
   const grup = (f, p) => '<div class="dua">' + f.map(([k, l, t]) => '<div' + (t === 'area' || k === 'alamat_jalan' ? ' class="p"' : '') + '><span>' + biEsc(l) + '</span><span>' + (biEsc(v(k)) || '-') + '</span></div>').join('') + '</div>';
-  const kop = '<div class="kop"><b>' + biEsc(P.nama_sekolah || 'UPT SMP Negeri Satap 5 Rumbia') + '</b><div>' + biEsc([P.npsn && 'NPSN ' + P.npsn, P.alamat, P.kabupaten || 'Kabupaten Jeneponto'].filter(Boolean).join(' • ')) + '</div></div>';
+  const kop = biKopHtml(P);
   const mapel = new Map(); smt.forEach((x, i) => x.nilai.forEach(n => { const k = normNama(n.mapel); if (!mapel.has(k)) mapel.set(k, { nama: n.mapel, v: {} }); mapel.get(k).v[i] = n.nilai; }));
   const rata = smt.map(x => x.nilai.length ? (x.nilai.reduce((t, n) => t + +n.nilai, 0) / x.nilai.length).toFixed(1).replace('.', ',') : '-');
   const br = (l, f) => '<tr><td></td><td>' + l + '</td>' + smt.map((x, i) => '<td class="a">' + biEsc(f(x, i)) + '</td>').join('') + '</tr>';
@@ -1143,7 +1218,7 @@ function biLembar(s, smt, foto, P){
     '<div class="atas"><div><h2>' + A[0] + '</h2>' + grup(A[1].filter(f => !['nipd', 'nisn'].includes(f[0]))) + '</div><div class="foto">' + foto2 + '</div></div>' + lain.map(([j, f]) => '<h2>' + j + '</h2>' + grup(f)).join('') + '</section>' +
     '<section class="lembar"><div class="no" style="text-align:left"><b>' + biEsc(s.nama) + '</b> &nbsp;•&nbsp; NIS ' + (biEsc(s.nis) || '-') + ' &nbsp;•&nbsp; NISN ' + (biEsc(s.nisn) || '-') + '</div>' + BI_BAGIAN.slice(6).map(([j, f]) => '<h2>' + j + '</h2>' + grup(f)).join('') +
     '<h2>I. Riwayat Kelas, Nilai, dan Kehadiran</h2>' + nilai + '<h2>J. Akhir Pendidikan di Sekolah Ini</h2><div class="dua"><div><span>Status</span><span>' + BI_STATUS[s.status][0] + '</span></div></div>' + (akhir ? grup(BI_AKHIR) : '') +
-    '<div class="ttd"><p>' + biEsc(P.tempat_ttd || 'Rumbia') + ', ' + biTglIndo(biHariIni()) + '</p><p>Kepala Sekolah,</p><div class="j"></div><p><b><u>' + (biEsc(P.kepala) || '..............................................') + '</u></b></p><p>NIP ' + (biEsc(P.nip) || '........................................') + '</p></div></section>';
+    '<div class="ttd"><p>' + biEsc(P.tempat_ttd || 'Rumbia') + ', ' + biTglIndo(biHariIni()) + '</p><p>' + (biEsc(P.jabatan) || 'Kepala Sekolah') + ',</p><div class="j"></div><p><b><u>' + (biEsc(P.kepala) || '..............................................') + '</u></b></p><p>NIP ' + (biEsc(P.nip) || '........................................') + '</p></div></section>';
 }
 async function biCetak(list){
   if (!list.length) throw new Error('Tidak ada siswa untuk dicetak.');
