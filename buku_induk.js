@@ -190,6 +190,35 @@ const biLokal = {
     if (!LS.set('demo_bi', d)) throw new Error('Penyimpanan browser penuh. Perubahan tidak disimpan.');
   }
 };
+/* Bila sesi login berakhir, Supabase menjawab "permission denied". Terjemahkan dan tawarkan login ulang di tempat. */
+for (const [k, f] of Object.entries(biSupa)) biSupa[k] = async (...a) => {
+  try { return await f(...a); }
+  catch (e){
+    if (!/^(42501|PGRST301|PGRST302|PGRST303)$/.test(e.code || '') && !/permission denied|jwt/i.test(e.message || '')) throw e;
+    const { data } = await sb.auth.getSession().catch(() => ({ data: {} }));
+    if (data && data.session && !/^PGRST30/.test(e.code || '')) throw new Error('Akun ini tidak mendapat izin dari Supabase (' + e.message + '). Pastikan role-nya operator, lalu jalankan ulang buku_induk_supabase.sql di SQL Editor.');
+    biLoginUlang();
+    throw new Error('Sesi login sudah berakhir. Login kembali, lalu ulangi langkah tadi.');
+  }
+};
+function biLoginUlang(){
+  if (document.getElementById('bi-login-ulang')) return;
+  const u = h('input', { type: 'text', autocomplete: 'username', 'aria-label': 'Username' }), p = h('input', { type: 'password', autocomplete: 'current-password', 'aria-label': 'Kata sandi' }), err = h('p', { class: 'msg err', hidden: true });
+  const masuk = h('button', { type: 'submit', class: 'primary' }, 'Login');
+  const f = h('form', { id: 'bi-login-ulang', onsubmit: async (e) => {
+    e.preventDefault(); masuk.disabled = true; err.hidden = true;
+    try {
+      await store.login(u.value, p.value);
+      const user = await store.sesi();
+      if (!user || user.id !== S.user.id){ location.reload(); return; }
+      m.close();
+      if (!BI.dimuat || BI.galat){ BI.galat = null; BI.dimuat = false; if (S.tab === 'bukuinduk') render(); }
+      toast('Login berhasil. Ulangi langkah terakhir Anda.');
+    } catch (x){ err.textContent = x.message || x; err.hidden = false; masuk.disabled = false; }
+  } }, h('p', { class: 'msg info' }, 'Sesi login sudah berakhir. Login dengan akun yang sama; isian yang belum disimpan tetap ada.'), h('label', { class: 'f' }, 'Username'), u, h('label', { class: 'f', style: 'margin-top:10px' }, 'Kata sandi'), p, err, h('div', { style: 'margin-top:14px;text-align:right' }, masuk));
+  const m = bukaModal('Login Kembali', [f]);
+  u.focus();
+}
 const biStore = () => DEMO ? biLokal : biSupa;
 
 async function biMuat(){
@@ -300,6 +329,7 @@ function biHalamanDaftar(app){
         biTombol('sm', 'user-plus', 'Tambah Siswa Manual', biModalTambah),
         biTombol('sm', 'upload', 'Impor Biodata Alumni (Excel)', () => pilihFileTunggal(f => aman(() => biImporSiswa(f), 'Impor gagal:'))),
         biTombol('sm', 'upload', 'Impor Nilai / Leger (Excel)', () => pilihFileTunggal(f => aman(() => biImporNilai(f), 'Impor gagal:'))),
+        biTombol('sm', 'spell-check', 'Rapikan Nama Mapel', biModalMapel),
         biTombol('sm', 'images', 'Unggah Foto Massal (ZIP)', biFotoMassal),
         biTombol('sm', 'settings', 'Kop & Kepala Sekolah', biModalPengaturan),
         biTombol('sm', 'save', 'Cadangkan Buku Induk', biCadangkan),
@@ -370,7 +400,7 @@ function biHalamanDetail(app, s){
       h('div', { class: 'row', style: 'justify-content:flex-end' }, biTombol('primary', 'check', 'Simpan Biodata', simpanBiodata))));
   } else if (BI.bagian === 'nilai'){
     app.append(h('div', { class: 'card' },
-      h('div', { class: 'card-head' }, h('h2', {}, 'Riwayat Kelas dan Nilai'), biTombol('sm', 'plus', 'Tambah Semester', () => biModalSemester(s, null))),
+      h('div', { class: 'card-head' }, h('h2', {}, 'Riwayat Kelas dan Nilai'), h('div', { class: 'row' }, biTombol('sm', 'spell-check', 'Rapikan Nama Mapel', biModalMapel), biTombol('sm', 'plus', 'Tambah Semester', () => biModalSemester(s, null)))),
       D.semester.length ? null : h('p', { class: 'empty' }, 'Belum ada riwayat kelas.'),
       D.semester.map(x => h('section', { style: 'margin-bottom:18px' },
         h('div', { class: 'row', style: 'justify-content:space-between;margin-bottom:8px' },
@@ -705,7 +735,9 @@ async function biModalArsip(){
 async function biSimpanNilai(daftar, ta, smt, kelas, aksi){
   const lama = new Map((await biStore().semester([...new Set(daftar.map(d => d.s.id))])).map(x => [biKunci(x), x]));
   const semester = [], riwayat = [];
-  for (const d of daftar){
+  for (const d0 of daftar){
+    const d = { ...d0, nilai: [] };
+    d0.nilai.forEach(n => { const mapel = biAlias(n.mapel); if (!d.nilai.some(z => normNama(z.mapel) === normNama(mapel))) d.nilai.push({ ...n, mapel }); });
     const x = { siswa_id: d.s.id, tahun_ajaran: d.ta || ta, semester: d.smt || smt }, l = lama.get(biKunci(x));
     const nilai = biGabungNilai(l && !d.ganti ? l.nilai : [], d.nilai), beda = biBedaNilai(l ? l.nilai : [], nilai);
     const hadir = d.kehadiran && { ...(l ? l.kehadiran : {}), ...d.kehadiran };
@@ -720,6 +752,92 @@ async function biSimpanNilai(daftar, ta, smt, kelas, aksi){
   }
   if (semester.length){ await biStore().simpan({ semester, riwayat }); await biMuat(); }
   return new Set(semester.map(x => x.siswa_id)).size;
+}
+
+/* ---------------- rapikan nama mapel ---------------- */
+const biAlias = (nama) => (BI.pengaturan.mapel_alias || {})[biNorm(nama)] || nama;
+const BI_SINGKATAN = {
+  pai: 'pendidikan agama islam', 'pai bp': 'pendidikan agama islam', pp: 'pendidikan pancasila', 'p pancasila': 'pendidikan pancasila', 'b indo': 'bahasa indonesia', 'b indonesia': 'bahasa indonesia', bindo: 'bahasa indonesia', bin: 'bahasa indonesia',
+  mtk: 'matematika', mat: 'matematika', ipa: 'ilmu pengetahuan alam', ips: 'ilmu pengetahuan sosial', 'b ing': 'bahasa inggris', 'b inggris': 'bahasa inggris', bing: 'bahasa inggris',
+  pjok: 'pendidikan jasmani', itk: 'informatika', inf: 'informatika', tik: 'informatika', kka: 'koding dan kecerdasan artifisial', sbdp: 'seni budaya dan prakarya', sbk: 'seni budaya', sr: 'seni rupa', 'b mks': 'muatan lokal bahasa', 'b daerah': 'muatan lokal bahasa'
+};
+async function biModalMapel(){
+  if (!BI.semester.length) throw new Error('Belum ada nilai di buku induk.');
+  toast('Membaca nama mapel…', false, true);
+  await biMuat(); if (BI.galat) throw BI.galat;
+  const data = await biStore().semester(BI.siswa.map(s => s.id)), M = new Map();
+  document.querySelectorAll('.toast').forEach(t => t.remove());
+  data.forEach(x => x.nilai.forEach(n => { let m = M.get(n.mapel); if (!m) M.set(n.mapel, m = { nama: n.mapel, n: 0, per: new Set() }); m.n++; m.per.add(x.tahun_ajaran + ' smt ' + x.semester); }));
+  if (!M.size) throw new Error('Belum ada nilai di buku induk.');
+  const daftar = [...M.values()].sort((a, b) => a.nama.localeCompare(b.nama)), resmi = new Set(S.mapel.map(m => biNorm(m.nama)));
+  const inti = (t) => biNorm(t.replace(/\([^)]*\)/g, ' ')), bobot = (m) => (resmi.has(biNorm(m.nama)) ? 1e6 : 0) + m.n;
+  /* Saran hanya untuk singkatan yang dikenal dan nama yang sama di luar tanda kurung. */
+  const saran = (m) => {
+    const k = biNorm(m.nama), pj = BI_SINGKATAN[k], sg = S.mapel.find(x => x.singkat && biNorm(x.singkat) === k);
+    const c = daftar.filter(x => x !== m && ((sg && biNorm(x.nama) === biNorm(sg.nama)) || (pj && biNorm(x.nama).startsWith(pj)) || (inti(x.nama) === inti(m.nama) && bobot(x) > bobot(m))));
+    return c.length === 1 ? c[0].nama : (c.length ? c.sort((a, b) => bobot(b) - bobot(a))[0].nama : '');
+  };
+  const pilih = {}, keputusan = {}, disarankan = new Set();
+  daftar.forEach(m => { const t = saran(m); if (t){ pilih[m.nama] = t; disarankan.add(m.nama); } });
+  const tujuan = (nama) => { const lewat = new Set(); while (pilih[nama]){ if (lewat.has(nama)) throw new Error('Pilihan berputar: ' + [...lewat].join(' → ') + '. Tentukan satu nama tujuan.'); lewat.add(nama); nama = pilih[nama]; } return nama; };
+  const siswa = new Map(BI.siswa.map(s => [s.id, s]));
+  const hitung = () => {
+    const ubah = [], bentrok = []; let pindah = 0;
+    for (const x of data){
+      const hasil = [], catat = []; let kena = false;
+      for (const n of x.nilai){
+        const t = tujuan(n.mapel), i = hasil.findIndex(z => normNama(z.mapel) === normNama(t));
+        if (t !== n.mapel){ kena = true; pindah++; catat.push({ f: 'Nama mapel', l: n.mapel + ' (' + n.nilai + ')', b: t }); }
+        if (i < 0){ hasil.push({ ...n, mapel: t, asal: n.mapel }); continue; }
+        kena = true;
+        const a = hasil[i];
+        if (+a.nilai === +n.nilai){ a.deskripsi = a.deskripsi || n.deskripsi; continue; }
+        const id = biKunci(x) + '|' + normNama(t), utama = n.mapel === t ? n : a, lain = utama === n ? a : n;
+        const pakai = keputusan[id] === 'lain' ? lain : utama;
+        bentrok.push({ id, x, t, utama, lain }); catat.push({ f: 'Nilai ' + t, l: a.asal + ' ' + a.nilai + ' / ' + n.mapel + ' ' + n.nilai, b: String(pakai.nilai) });
+        hasil[i] = { ...pakai, mapel: t, asal: pakai.asal || pakai.mapel, deskripsi: pakai.deskripsi || '' };
+      }
+      if (kena) ubah.push({ x, nilai: hasil.map(({ asal, ...z }) => z), catat });
+    }
+    return { ubah, bentrok, pindah };
+  };
+  const tabel = h('div', {}), ring = h('div', { style: 'margin-top:12px' });
+  const opsiNama = () => [...new Set([...daftar.map(m => m.nama), ...Object.values(pilih)])].sort((a, b) => a.localeCompare(b));
+  const ringkas = () => {
+    let H; try { H = hitung(); } catch (e){ ring.replaceChildren(h('p', { class: 'msg err' }, e.message)); return; }
+    const unik = [...new Map(H.bentrok.map(b => [b.id, b])).values()];
+    ring.replaceChildren(h('div', { class: 'stats-strip' }, h('span', { class: 'stat-pill' }, 'Nama digabung ', h('b', {}, String(Object.keys(pilih).length))), h('span', { class: 'stat-pill' }, 'Nilai dipindahkan ', h('b', {}, String(H.pindah))), h('span', { class: 'stat-pill' }, 'Nilai bentrok ', h('b', {}, String(unik.length)))),
+      unik.length ? h('div', {}, h('p', { class: 'msg err' }, 'Siswa berikut punya dua nilai berbeda untuk mapel yang sama di semester yang sama. Pilih nilai yang benar.'),
+        tabelSederhana(['Siswa', 'Semester', 'Mapel', 'Nilai yang dipakai'], unik.map(b => [siswa.get(b.x.siswa_id).nama, b.x.tahun_ajaran + ' / ' + b.x.semester, b.t,
+          h('select', { 'aria-label': 'Nilai ' + siswa.get(b.x.siswa_id).nama + ' ' + b.t, onchange: (e) => { keputusan[b.id] = e.target.value; ringkas(); } }, h('option', { value: 'utama', selected: keputusan[b.id] !== 'lain' }, b.utama.nilai + ' (dari ' + (b.utama.asal || b.utama.mapel) + ')'), h('option', { value: 'lain', selected: keputusan[b.id] === 'lain' }, b.lain.nilai + ' (dari ' + (b.lain.asal || b.lain.mapel) + ')'))]))) : '');
+  };
+  const gambar = () => {
+    tabel.replaceChildren(tabelSederhana(['Nama mapel tersimpan', 'Dipakai di', 'Gabungkan ke'], daftar.map(m => [h('div', {}, h('b', {}, m.nama), pilih[m.nama] && disarankan.has(m.nama) ? h('span', { class: 'badge tag', style: 'margin-left:6px' }, 'Saran') : null),
+      h('span', { class: 'status' }, m.n + ' nilai • ' + [...m.per].sort().join(', ')),
+      h('select', { 'aria-label': 'Gabungkan ' + m.nama + ' ke', style: 'min-width:230px', onchange: (e) => {
+        let v = e.target.value;
+        if (v === '*'){ v = bersihkan(prompt('Nama baru untuk "' + m.nama + '":', m.nama) || ''); if (v === m.nama) v = ''; }
+        if (v) pilih[m.nama] = v; else delete pilih[m.nama];
+        disarankan.delete(m.nama); gambar();
+      } }, h('option', { value: '' }, 'Biarkan'), opsiNama().filter(n => n !== m.nama).map(n => h('option', { value: n, selected: pilih[m.nama] === n }, n)), h('option', { value: '*' }, 'Ketik nama lain…'))])));
+    ringkas();
+  };
+  gambar();
+  const m = bukaModal('Rapikan Nama Mapel', [h('p', { class: 'hint', style: 'margin-top:0' }, 'Pilih nama tujuan untuk mapel yang sebenarnya sama. Berlaku untuk semua siswa dan semester, dan diingat untuk impor serta arsip nilai berikutnya. Periksa yang bertanda Saran.'), tabel, ring],
+    [h('button', { type: 'button', onclick: () => m.close() }, 'Batal'), biTombol('primary', 'check', 'Gabungkan', async () => {
+      const kunci = Object.keys(pilih);
+      if (!kunci.length) throw new Error('Belum ada nama yang digabungkan.');
+      const H = hitung(), alias = { ...(BI.pengaturan.mapel_alias || {}) };
+      kunci.forEach(k => { alias[biNorm(k)] = tujuan(k); });
+      Object.keys(alias).forEach(k => { const t = daftar.find(x => x.nama === alias[k] && pilih[x.nama]); if (t) alias[k] = tujuan(t.nama); });
+      kunci.forEach(k => { delete alias[biNorm(tujuan(k))]; });
+      for (let i = 0; i < H.ubah.length || i === 0; i += 300){
+        const b = H.ubah.slice(i, i + 300);
+        await biStore().simpan({ semester: b.map(u => ({ siswa_id: u.x.siswa_id, tahun_ajaran: u.x.tahun_ajaran, semester: u.x.semester, tingkat: u.x.tingkat, nilai: u.nilai, dasar: u.x.diubah_pada })),
+          riwayat: b.map(u => ({ siswa_id: u.x.siswa_id, aksi: 'Nama mapel dirapikan (' + u.x.tahun_ajaran + ' semester ' + u.x.semester + ')', perubahan: u.catat })), ...(i === 0 ? { pengaturan: { ...BI.pengaturan, mapel_alias: alias } } : {}) });
+      }
+      await biMuat(); m.close(); render(); toast(H.pindah + ' nilai dirapikan ke ' + new Set(kunci.map(tujuan)).size + ' mapel.');
+    })], true);
 }
 
 /* ---------------- kelulusan per kelas ---------------- */
@@ -889,6 +1007,7 @@ async function biImporSiswa(file){
   });
 }
 function biMapel(n){
+  const tetap = (BI.pengaturan.mapel_alias || {})[n]; if (tetap) return tetap;
   const alias = { mtk: 'matematika', mat: 'matematika', bindo: 'bahasa indonesia', 'b indonesia': 'bahasa indonesia', 'b indo': 'bahasa indonesia', 'b inggris': 'bahasa inggris', 'b ing': 'bahasa inggris', ipa: 'ilmu pengetahuan alam', ips: 'ilmu pengetahuan sosial' };
   const cari = (x) => { const m = S.mapel.find(m => biNorm(m.nama) === x || (m.singkat && biNorm(m.singkat) === x)); return m ? m.nama : ''; };
   return cari(n) || cari(alias[n] || n) || (S.mapel.find(m => alias[n] && biNorm(m.nama).startsWith(alias[n])) || {}).nama || '';
