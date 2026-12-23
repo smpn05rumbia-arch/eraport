@@ -299,6 +299,7 @@ function biHalamanDaftar(app){
         biTombol('sm', 'user-plus', 'Tambah Siswa Manual', biModalTambah),
         biTombol('sm', 'upload', 'Impor Biodata Alumni (Excel)', () => pilihFileTunggal(f => aman(() => biImporSiswa(f), 'Impor gagal:'))),
         biTombol('sm', 'upload', 'Impor Nilai / Leger (Excel)', () => pilihFileTunggal(f => aman(() => biImporNilai(f), 'Impor gagal:'))),
+        biTombol('sm', 'images', 'Unggah Foto Massal (ZIP)', biFotoMassal),
         biTombol('sm', 'settings', 'Kop & Kepala Sekolah', biModalPengaturan),
         biTombol('sm', 'save', 'Cadangkan Buku Induk', biCadangkan),
         biTombol('sm', 'rotate-ccw', 'Pulihkan Cadangan', biPulihkan),
@@ -391,16 +392,99 @@ async function biStoreSiswa(baru, aksi, beda, pesan, sesudah){
 }
 
 /* ---------------- foto, status, tambah, semester ---------------- */
-function biUnggahFoto(s){
-  bukaFilePicker({ accept: 'image/jpeg,image/png,image/webp', onSelect: ([f]) => aman(async () => {
-    const url = URL.createObjectURL(f), img = new Image();
-    try { img.src = url; await img.decode(); } catch (e){ throw new Error('Foto tidak dapat dibaca. Gunakan JPG atau PNG.'); } finally { URL.revokeObjectURL(url); }
+/* Memotong ke 3x4 dan mengecilkan (300x400 JPG) agar hemat penyimpanan. */
+async function biFoto34(blob){
+  const url = URL.createObjectURL(blob), img = new Image();
+  try {
+    img.src = url;
+    try { await img.decode(); } catch (e){ throw new Error('bukan foto yang dapat dibaca (gunakan JPG atau PNG)'); }
     const c = document.createElement('canvas'); c.width = 300; c.height = 400;
     const g = c.getContext('2d'), k = Math.max(300 / img.width, 400 / img.height);
     g.fillStyle = '#fff'; g.fillRect(0, 0, 300, 400);
-    g.drawImage(img, (300 - img.width * k) / 2, (400 - img.height * k) / 2, img.width * k, img.height * k);
-    await biStoreSiswa({ ...s, foto: c.toDataURL('image/jpeg', 0.82) }, 'Foto diperbarui', [], 'Foto disimpan.');
+    /* Foto yang terlalu tinggi dipotong lebih banyak dari bawah supaya kepala tidak terpotong. */
+    g.drawImage(img, (300 - img.width * k) / 2, (400 - img.height * k) * 0.25, img.width * k, img.height * k);
+    return c.toDataURL('image/jpeg', 0.82);
+  } finally { URL.revokeObjectURL(url); }
+}
+function biUnggahFoto(s){
+  bukaFilePicker({ accept: 'image/jpeg,image/png,image/webp', onSelect: ([f]) => aman(async () => {
+    const foto = await biFoto34(f).catch(e => { throw new Error('File ' + e.message + '.'); });
+    await biStoreSiswa({ ...s, foto }, 'Foto diperbarui', [], 'Foto disimpan.');
   }, 'Foto gagal disimpan:') });
+}
+/* Nama file -> siswa: NISN 10 digit di mana pun dalam nama, NISN tanpa nol depan, atau NIS persis. */
+function biSiswaDariNama(nama){
+  const L = BI.siswa.filter(s => s.status !== 'dibatalkan'), dasar = nama.replace(/\.[^.]+$/, '').trim(), angka = dasar.match(/\d+/g) || [];
+  const satu = (f) => { const x = L.filter(f); return x.length === 1 ? x[0] : null; };
+  for (const a of angka) if (a.length === 10){ const s = satu(x => x.nisn === a); if (s) return s; }
+  for (const a of angka) if (a.length >= 7 && a.length < 10){ const s = satu(x => x.nisn === a.padStart(10, '0')); if (s) return s; }
+  return satu(x => x.nis && x.nis === dasar);
+}
+function biFotoMassal(){
+  if (!BI.siswa.length) throw new Error('Buku induk masih kosong. Tarik data dari Dapodik dulu.');
+  bukaFilePicker({ accept: '.zip,application/zip,image/jpeg,image/png,image/webp', multiple: true, onSelect: (files) => aman(() => biProsesFoto(files), 'Unggah foto gagal:') });
+}
+async function biProsesFoto(files){
+  const daftar = [], catatan = [], gambar = /\.(jpe?g|png|webp)$/i, MAKS = 20 * 1024 * 1024;
+  toast('Membaca foto…', false, true);
+  for (const f of files){
+    if (!/\.zip$/i.test(f.name)){
+      if (!gambar.test(f.name)) catatan.push(f.name + ': bukan JPG, PNG, atau WEBP.');
+      else if (f.size > MAKS) catatan.push(f.name + ': lebih dari 20 MB.');
+      else daftar.push({ nama: f.name, baca: async () => f });
+      continue;
+    }
+    if (!window.JSZip) throw new Error('Pustaka ZIP belum termuat. Periksa koneksi internet.');
+    let zip; try { zip = await JSZip.loadAsync(f); } catch (e){ throw new Error(/encrypt/i.test(e.message || '') ? f.name + ' memakai kata sandi. Buat ZIP tanpa kata sandi.' : f.name + ' bukan ZIP yang valid.'); }
+    for (const z of Object.values(zip.files)){
+      const nama = z.name.split(/[\\/]/).pop();
+      if (z.dir || !nama || nama.startsWith('.') || /^__MACOSX/.test(z.name) || /^(thumbs\.db|desktop\.ini)$/i.test(nama)) continue;
+      if (!gambar.test(nama)) catatan.push(nama + ': bukan JPG, PNG, atau WEBP.');
+      else if (z._data && z._data.uncompressedSize > MAKS) catatan.push(nama + ': lebih dari 20 MB.');
+      else daftar.push({ nama, baca: () => z.async('blob') });
+    }
+  }
+  if (daftar.length > 2000) throw new Error('Terlalu banyak foto (' + daftar.length + '). Bagi menjadi maksimal 2.000 foto per unggahan.');
+  const hasil = [], pakai = new Map();
+  for (const [i, d] of daftar.entries()){
+    if (i % 10 === 0) toast('Menyiapkan foto ' + (i + 1) + ' dari ' + daftar.length + '…', false, true);
+    const s = biSiswaDariNama(d.nama);
+    if (!s){ catatan.push(d.nama + ': NISN tidak ditemukan di buku induk.'); continue; }
+    if (pakai.has(s.id)){ catatan.push(d.nama + ': ' + s.nama + ' sudah memakai ' + pakai.get(s.id) + '.'); continue; }
+    try { hasil.push({ s, nama: d.nama, foto: await biFoto34(await d.baca()) }); pakai.set(s.id, d.nama); }
+    catch (e){ catatan.push(d.nama + ': ' + (e.message || 'tidak dapat dibaca') + '.'); }
+  }
+  document.querySelectorAll('.toast').forEach(t => t.remove());
+  if (!hasil.length) throw new Error('Tidak ada foto yang cocok. ' + (catatan[0] || '') + ' Beri nama file dengan NISN, misalnya 0123456789.jpg.');
+  hasil.sort((a, b) => a.s.kelas.localeCompare(b.s.kelas) || a.s.nama.localeCompare(b.s.nama));
+  const lama = hasil.filter(x => x.s.ada_foto).length, ganti = h('input', { type: 'checkbox' }), grid = h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:12px' });
+  const dipakai = () => hasil.filter(x => ganti.checked || !x.s.ada_foto);
+  const sisa = BI.siswa.filter(s => s.status === 'aktif' && !s.ada_foto && !pakai.has(s.id)), jumlah = h('b', {});
+  const gambarGrid = () => { jumlah.textContent = String(dipakai().length); grid.replaceChildren(...hasil.map(x => { const lewat = x.s.ada_foto && !ganti.checked; return h('div', { style: 'text-align:center;font-size:12px;line-height:1.35' + (lewat ? ';opacity:.45' : '') },
+    h('img', { src: x.foto, alt: 'Foto ' + x.s.nama, loading: 'lazy', style: 'width:90px;height:120px;object-fit:cover;border-radius:8px;border:1px solid var(--line)' }),
+    h('div', { style: 'font-weight:600' }, x.s.nama), h('div', { style: 'color:var(--muted)' }, x.s.kelas || '-'), h('div', { style: 'color:var(--muted);overflow-wrap:anywhere' }, x.nama), x.s.ada_foto ? h('div', {}, lewat ? 'Dilewati' : 'Mengganti') : null); })); };
+  ganti.onchange = gambarGrid; gambarGrid();
+  const m = bukaModal('Periksa Foto Siswa', [
+    h('div', { class: 'stats-strip' }, h('span', { class: 'stat-pill' }, 'Akan disimpan ', jumlah), h('span', { class: 'stat-pill' }, 'Sudah punya foto ', h('b', {}, String(lama))), h('span', { class: 'stat-pill' }, 'Tidak dipakai ', h('b', {}, String(catatan.length))), h('span', { class: 'stat-pill' }, 'Siswa aktif tanpa foto setelah ini ', h('b', {}, String(sisa.length)))),
+    lama ? h('label', { class: 'msg info', style: 'display:flex;gap:8px;cursor:pointer' }, ganti, h('span', {}, 'Ganti juga foto ' + lama + ' siswa yang sudah punya foto')) : null,
+    catatan.length ? h('details', { class: 'msg err', open: catatan.length <= 8 }, h('summary', {}, catatan.length + ' file tidak dipakai'), catatan.map(t => h('div', { style: 'overflow-wrap:anywhere' }, t))) : null,
+    sisa.length ? h('details', { style: 'margin-bottom:12px' }, h('summary', { style: 'cursor:pointer' }, 'Lihat siswa aktif yang belum punya foto'), sisa.map(s => h('div', { style: 'font-size:12.5px' }, s.nama + ' — ' + (s.kelas || '-') + ' — ' + (s.nisn || 'tanpa NISN')))) : null, grid],
+  [h('button', { type: 'button', onclick: () => m.close() }, 'Batal'), biTombol('primary', 'check', 'Simpan Foto', async () => {
+    const kirim = dipakai(); let n = 0;
+    if (!kirim.length) throw new Error('Tidak ada foto yang akan disimpan. Centang pilihan ganti bila ingin mengganti foto lama.');
+    try {
+      for (let i = 0; i < kirim.length; i += 20){
+        const b = kirim.slice(i, i + 20);
+        toast('Menyimpan foto ' + (i + b.length) + ' dari ' + kirim.length + '…', false, true);
+        await biStore().simpan({ siswa: b.map(x => biKirim({ ...x.s, foto: x.foto })), riwayat: b.map(x => ({ siswa_id: x.s.id, aksi: x.s.ada_foto ? 'Foto diganti (massal)' : 'Foto ditambahkan (massal)', perubahan: [] })) });
+        n += b.length;
+      }
+    } catch (e){
+      m.close(); await biMuat(); render();
+      throw new Error(n + ' dari ' + kirim.length + ' foto tersimpan, lalu terhenti: ' + (e.message || e) + ' Unggah ulang file yang sama; yang sudah tersimpan akan dilewati.');
+    }
+    await biMuat(); m.close(); render(); toast(n + ' foto siswa disimpan.');
+  })], true);
 }
 function biModalStatus(s){
   const sel = h('select', {}, Object.entries(BI_STATUS).filter(([k]) => k !== 'perlu_konfirmasi' || s.status === k).map(([k, v]) => h('option', { value: k, selected: k === s.status }, v[0])));
