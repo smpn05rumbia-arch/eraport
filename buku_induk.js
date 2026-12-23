@@ -302,7 +302,7 @@ function biHalamanDaftar(app){
         h('div', { class: 'row' },
           biTombol('sm primary', 'download', 'Tarik dari Dapodik', biTarik),
           biTombol('sm', 'graduation-cap', 'Arsipkan Nilai', biModalArsip),
-          biTombol('sm', 'award', 'Luluskan per Kelas', biModalLulus))),
+          biTombol('sm', 'award', 'Luluskan Kelas 9', biModalLulus))),
       h('div', { class: 'progres-toolbar' },
         h('div', { class: 'row', style: 'gap:8px' },
           h('input', { id: 'cari-bi', type: 'text', class: 'progres-search', placeholder: 'Cari nama, NIS, atau NISN…', value: BI.cari, oninput: (e) => { BI.cari = e.target.value; renderKeepFocus('cari-bi'); } }),
@@ -840,29 +840,44 @@ async function biModalMapel(){
     })], true);
 }
 
-/* ---------------- kelulusan per kelas ---------------- */
-function biModalLulus(){
-  const kelas = [...new Set(BI.siswa.filter(s => s.status === 'aktif' || s.status === 'perlu_konfirmasi').map(s => s.kelas).filter(Boolean))].sort((a, b) => deteksiTingkat(b) - deteksiTingkat(a) || a.localeCompare(b));
-  if (!kelas.length) throw new Error('Belum ada siswa aktif dengan kelas.');
-  const sel = h('select', {}, kelas.map(k => h('option', { value: k }, k))), tgl = h('input', { type: 'date', style: 'width:100%;padding:9px 12px;border:1px solid var(--line-strong);border-radius:var(--radius-md);background:var(--field);color:var(--ink);font:inherit' }), wadah = h('div', { style: 'margin-top:12px' });
-  let baris = [];
-  const isi = () => {
-    baris = BI.siswa.filter(s => ['aktif', 'perlu_konfirmasi'].includes(s.status) && s.kelas === sel.value).map(s => ({ s, cek: h('input', { type: 'checkbox', checked: true, 'aria-label': 'Luluskan ' + s.nama }), no: h('input', { type: 'text', value: biNilai(s, 'no_ijazah'), placeholder: 'Boleh menyusul' }) }));
-    wadah.replaceChildren(tabelSederhana(['Lulus', 'Nama', 'NISN', 'Nomor ijazah'], baris.map(b => [b.cek, b.s.nama, b.s.nisn || '-', b.no])));
-  };
-  sel.onchange = isi; isi();
-  const m = bukaModal('Luluskan per Kelas', [h('div', { class: 'grid2' }, h('div', {}, h('label', { class: 'f' }, 'Kelas'), sel), h('div', {}, h('label', { class: 'f' }, 'Tanggal lulus'), tgl)), wadah],
+/* ---------------- kelulusan kelas 9 ---------------- */
+async function biModalLulus(){
+  await biMuat(); if (BI.galat) throw BI.galat;
+  const semua = BI.siswa.filter(s => ['aktif', 'perlu_konfirmasi'].includes(s.status) && (s.tingkat || (s.kelas ? deteksiTingkat(s.kelas) : 0)) === 9)
+    .sort((a, b) => a.kelas.localeCompare(b.kelas) || a.nama.localeCompare(b.nama));
+  if (!semua.length) throw new Error('Tidak ada siswa kelas 9 yang aktif. Tarik dari Dapodik dulu bila kelasnya belum diperbarui.');
+  const isiSmt = new Map();
+  (await biStore().semester(semua.map(s => s.id))).forEach(x => { if (x.nilai.length) isiSmt.set(x.siswa_id, (isiSmt.get(x.siswa_id) || 0) + 1); });
+  const rombel = [...new Set(semua.map(s => s.kelas))], sel = h('select', { 'aria-label': 'Rombel' }, h('option', { value: '' }, 'Semua kelas 9 (' + semua.length + ' siswa)'), rombel.map(k => h('option', { value: k }, k + ' (' + semua.filter(s => s.kelas === k).length + ' siswa)')));
+  const tgl = h('input', { type: 'date', 'aria-label': 'Tanggal lulus', style: 'width:100%;padding:9px 12px;border:1px solid var(--line-strong);border-radius:var(--radius-md);background:var(--field);color:var(--ink);font:inherit' });
+  const jumlah = h('b', {}), cekSemua = h('input', { type: 'checkbox', 'aria-label': 'Centang semua' }), badan = h('tbody', {});
+  const baris = semua.map((s, i) => {
+    const b = { s, cek: h('input', { type: 'checkbox', checked: true, 'aria-label': 'Luluskan ' + s.nama }), no: h('input', { type: 'text', value: biNilai(s, 'no_ijazah'), placeholder: 'Boleh menyusul', 'aria-label': 'Nomor ijazah ' + s.nama }) }, n = isiSmt.get(s.id) || 0;
+    b.cek.onchange = () => hitung();
+    b.tr = h('tr', {}, h('td', { style: 'text-align:center' }, b.cek), h('td', { style: 'font-weight:600' }, s.nama, s.status === 'perlu_konfirmasi' ? h('span', { class: 'sub-muted' }, 'Perlu dikonfirmasi: pastikan bukan pindah') : null), h('td', {}, s.kelas), h('td', {}, s.nisn || '-'), h('td', {}, h('span', { class: 'badge ' + (n >= 6 ? 'ok' : 'warn') }, n + ' dari 6')), h('td', {}, b.no));
+    badan.append(b.tr); return b;
+  });
+  const tampak = () => baris.filter(b => !sel.value || b.s.kelas === sel.value), dipilih = () => tampak().filter(b => b.cek.checked);
+  const hitung = () => { const t = tampak(), n = dipilih().length; jumlah.textContent = n + ' dari ' + t.length; cekSemua.checked = n === t.length; cekSemua.indeterminate = n > 0 && n < t.length; };
+  sel.onchange = () => { baris.forEach(b => { b.tr.hidden = !!sel.value && b.s.kelas !== sel.value; }); hitung(); };
+  cekSemua.onchange = () => { tampak().forEach(b => { b.cek.checked = cekSemua.checked; }); hitung(); };
+  hitung();
+  const kurang = baris.filter(b => (isiSmt.get(b.s.id) || 0) < 6).length;
+  const m = bukaModal('Luluskan Siswa Kelas 9', [h('p', { class: 'hint', style: 'margin-top:0' }, 'Hapus centang siswa yang tidak lulus; statusnya tetap Aktif.'),
+    h('div', { class: 'grid2', style: 'margin-bottom:10px' }, h('div', {}, h('label', { class: 'f' }, 'Rombel'), sel), h('div', {}, h('label', { class: 'f' }, 'Tanggal lulus'), tgl)),
+    kurang ? h('p', { class: 'msg info' }, kurang + ' siswa belum memiliki nilai 6 semester di buku induk. Tetap bisa diluluskan; nilainya dapat dilengkapi kemudian lewat arsip atau impor leger.') : null,
+    h('p', { style: 'margin:0 0 8px' }, 'Akan diluluskan: ', jumlah, ' siswa'),
+    h('div', { class: 'tpwrap', style: 'max-height:46vh' }, h('table', { class: 'tbl-compact' }, h('thead', {}, h('tr', {}, h('th', { style: 'text-align:center' }, cekSemua), ['Nama', 'Rombel', 'NISN', 'Semester bernilai', 'Nomor ijazah'].map(t => h('th', {}, t)))), badan))],
     [h('button', { type: 'button', onclick: () => m.close() }, 'Batal'), biTombol('primary', 'award', 'Luluskan yang Dicentang', async () => {
-      const pilih = baris.filter(b => b.cek.checked);
+      const pilih = dipilih();
       if (!tgl.value) throw new Error('Tanggal lulus wajib diisi.');
       if (!pilih.length) throw new Error('Belum ada siswa yang dicentang.');
-      const bukan9 = deteksiTingkat(sel.value) !== 9;
-      if (!confirm((bukan9 ? 'PERHATIAN: ' + sel.value + ' bukan kelas 9. ' : '') + 'Tandai ' + pilih.length + ' siswa ' + sel.value + ' sebagai lulus?')) return;
+      if (!confirm('Tandai ' + pilih.length + ' siswa ' + (sel.value || 'kelas 9') + ' lulus pada ' + biTglIndo(tgl.value) + '?')) return;
       const siswa = [], riwayat = [];
       pilih.forEach(({ s, no }) => { const n = { ...s, status: 'lulus', pelengkap: { ...s.pelengkap, tanggal_akhir: tgl.value } }; if (bersihkan(no.value)) n.pelengkap.no_ijazah = bersihkan(no.value);
         siswa.push(biKirim(n)); riwayat.push({ siswa_id: s.id, aksi: 'Diluluskan', perubahan: biBeda(s, n) }); });
       await biStore().simpan({ siswa, riwayat });
-      await biMuat(); m.close(); render(); toast(pilih.length + ' siswa ditandai lulus.');
+      await biMuat(); m.close(); render(); toast(pilih.length + ' siswa kelas 9 ditandai lulus.');
     })], true);
 }
 
