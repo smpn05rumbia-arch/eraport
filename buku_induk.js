@@ -1,5 +1,5 @@
 /* =====================================================================
-   BUKU INDUK SISWA - modul e-Rapor 5 Rumbia (khusus operator/admin)
+   BUKU INDUK SISWA - modul LONTARA 5 Rumbia (khusus operator/admin)
    Dimuat sebelum app.js; memakai fungsi bersama dari app.js saat dijalankan.
    ===================================================================== */
 const BI = {
@@ -256,8 +256,8 @@ function renderBukuInduk(app){
     app.append(h('div', { class: 'card' },
       h('h2', {}, belum ? 'Tabel buku induk belum disiapkan' : 'Buku induk gagal dimuat'),
       belum ? h('ol', { style: 'margin:8px 0 14px 18px;line-height:1.8' },
-        h('li', {}, 'Buka file ', h('b', {}, 'buku_induk_supabase.sql'), ' di folder e-Rapor, lalu salin semua isinya.'),
-        h('li', {}, 'Buka Supabase, pilih proyek e-Rapor, lalu menu ', h('b', {}, 'SQL Editor'), '.'),
+        h('li', {}, 'Buka file ', h('b', {}, 'buku_induk_supabase.sql'), ' di folder aplikasi, lalu salin semua isinya.'),
+        h('li', {}, 'Buka Supabase, pilih proyek aplikasi ini, lalu menu ', h('b', {}, 'SQL Editor'), '.'),
         h('li', {}, 'Tempel dan klik ', h('b', {}, 'Run'), '. Cukup sekali.')) : h('p', { class: 'msg err' }, m),
       h('button', { class: 'primary', onclick: () => { BI.galat = null; BI.dimuat = false; render(); } }, ikon('refresh-cw'), 'Coba lagi')));
     return;
@@ -688,7 +688,7 @@ function biCari(nisn, nis, nama, kelas){
   return null;
 }
 async function biModalArsip(){
-  if (!S.rombelList.length) throw new Error('Belum ada Master Kelas di e-Rapor. Unggah dulu lewat Master & Cadangan.');
+  if (!S.rombelList.length) throw new Error('Belum ada Master Kelas. Unggah dulu lewat Master & Cadangan.');
   if (!BI.siswa.length) throw new Error('Buku induk masih kosong. Tarik data dari Dapodik dulu.');
   await muatSemuaTPAdmin();
   const per = biPeriode();
@@ -720,7 +720,7 @@ async function biModalArsip(){
   };
   selR.onchange = tinjau; ta.oninput = tinjau;
   const m = bukaModal('Arsipkan Nilai ke Buku Induk', [
-    h('p', { class: 'hint', style: 'margin-top:0' }, 'Menyalin nilai rapor dan capaian dari e-Rapor ini. Setelah diarsipkan, nilai di buku induk tidak ikut berubah bila e-Rapor diisi untuk semester berikutnya.'),
+    h('p', { class: 'hint', style: 'margin-top:0' }, 'Menyalin nilai dan capaian dari menu penilaian aplikasi ini. Setelah diarsipkan, nilai di buku induk tidak ikut berubah bila nilai diisi untuk semester berikutnya.'),
     h('div', { class: 'grid2' }, h('div', {}, h('label', { class: 'f' }, 'Kelas'), selR), h('div', {}, h('label', { class: 'f' }, 'Tahun ajaran nilai tersebut'), ta)), hasil],
   [h('button', { type: 'button', onclick: () => m.close() }, 'Tutup'), biTombol('primary', 'archive', 'Arsipkan Nilai', async () => {
     if (!siap) throw new Error('Periksa tahun ajaran.');

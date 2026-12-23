@@ -1218,7 +1218,7 @@ async function bukaModalDapodik(){
     const modal = bukaModal('Hubungkan ke Dapodik Lokal', [
       h('p', { class: 'msg info' }, 'Untuk menarik data langsung dari aplikasi Dapodik di komputer sekolah, aplikasi ini perlu dibuka melalui Jembatan Lokal (port 8601).'),
       h('ol', { style: 'margin:10px 0 12px 18px;line-height:1.7' },
-        h('li', {}, 'Buka folder project e-Rapor (tempat file ', h('b', {}, 'index.html'), ' & ', h('b', {}, 'app.js'), ' berada).'),
+        h('li', {}, 'Buka folder project LONTARA (tempat file ', h('b', {}, 'index.html'), ' & ', h('b', {}, 'app.js'), ' berada).'),
         h('li', {}, 'Klik dua kali file ', h('b', {}, 'Jalankan_Eraport_Dapodik.bat'), '.'),
         h('li', {}, 'Browser otomatis membuka ', h('b', {}, 'http://localhost:8601'), ' (tetap terhubung ke ', DEMO ? 'Mode Lokal' : 'Supabase Online', ').'),
         h('li', {}, 'Login sebagai Operator lalu klik ', h('b', {}, 'Tarik dari Dapodik'), ' untuk menyinkronkan Siswa, Rombel, Mapel & Guru langsung ke database.')
@@ -1538,8 +1538,9 @@ function tampilLogin(pesan){
   } },
     h('div', { class: 'login-head' },
       buatElemenLogo('login-logo'),
-      h('h2', {}, 'e-Rapor SMPN Satap 5 Rumbia'),
-      h('p', {}, 'Sistem Input Tujuan Pembelajaran & Nilai Rapor')
+      h('h2', {}, 'LONTARA 5 Rumbia'),
+      h('p', {}, 'Layanan Online Data Siswa dan Rapor'),
+      h('p', {}, 'UPT SMPN Satap 5 Rumbia')
     ),
     err,
     h('label', { class: 'f', for: 'em' }, 'Username'), uname,
@@ -1678,7 +1679,7 @@ function render(){
       h('div', { class: 'sb-brand' },
         buatElemenLogo('school-logo-box'),
         h('div', { class: 'sb-title-wrap' },
-          h('div', { class: 'sb-title' }, 'e-Rapor 5 Rumbia'),
+          h('div', { class: 'sb-title' }, 'LONTARA 5 Rumbia'),
           h('div', { class: 'sb-sub' }, 'UPT SMPN Satap 5 Rumbia')
         )
       ),
@@ -1798,7 +1799,7 @@ function render(){
 
   const footer = h('footer', {},
     h('span', {}, 'UPT SMP Negeri Satap 5 Rumbia • Kabupaten Jeneponto'),
-    h('span', {}, 'e-Rapor Sekolah • Terintegrasi Dapodik & e-Rapor Kemendikbud')
+    h('span', {}, 'LONTARA 5 Rumbia • Terintegrasi Dapodik & e-Rapor Kemendikbud')
   );
 
   const mainArea = h('main', { class: 'main-area' }, topbar, banner, workspace, footer);
@@ -4243,7 +4244,7 @@ function bukaPreviewRapor(siswa, rombel){
         h('td', { style: 'line-height:1.5' }, item.desc.ringkas)
       )))
     ),
-    h('p', { style: 'margin-top:12px;font-size:11.5px;color:#475569' }, 'Catatan: Dokumen ini adalah pratinjau capaian nilai & deskripsi TP dari e-Rapor Internal UPT SMPN Satap 5 Rumbia.')
+    h('p', { style: 'margin-top:12px;font-size:11.5px;color:#475569' }, 'Catatan: Dokumen ini adalah pratinjau capaian nilai & deskripsi TP dari LONTARA 5 Rumbia, UPT SMPN Satap 5 Rumbia.')
   );
 
   const modal = bukaModal('Preview Rapor — ' + siswa.nama, [sheet], [
