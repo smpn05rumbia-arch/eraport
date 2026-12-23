@@ -616,25 +616,26 @@ async function biModalArsip(){
   })], true);
   tinjau();
 }
-/* daftar: [{ s, nilai:[], kehadiran?, wali?, kelas? }]. Nilai mapel yang tidak ada di daftar baru dipertahankan. */
+/* daftar: [{ s, nilai:[], kehadiran?, wali?, kelas?, ta?, smt?, tingkat?, ganti? }]. Mapel yang tidak ada di daftar baru
+   dipertahankan, kecuali ganti = true. Semua periode disimpan dalam satu transaksi. */
 async function biSimpanNilai(daftar, ta, smt, kelas, aksi){
-  const lama = new Map((await biStore().semester(daftar.map(d => d.s.id))).map(x => [biKunci(x), x]));
+  const lama = new Map((await biStore().semester([...new Set(daftar.map(d => d.s.id))])).map(x => [biKunci(x), x]));
   const semester = [], riwayat = [];
   for (const d of daftar){
-    const x = { siswa_id: d.s.id, tahun_ajaran: ta, semester: smt }, l = lama.get(biKunci(x));
-    const nilai = biGabungNilai(l ? l.nilai : [], d.nilai), beda = biBedaNilai(l ? l.nilai : [], nilai);
+    const x = { siswa_id: d.s.id, tahun_ajaran: d.ta || ta, semester: d.smt || smt }, l = lama.get(biKunci(x));
+    const nilai = biGabungNilai(l && !d.ganti ? l.nilai : [], d.nilai), beda = biBedaNilai(l ? l.nilai : [], nilai);
     const hadir = d.kehadiran && { ...(l ? l.kehadiran : {}), ...d.kehadiran };
     if (hadir) Object.keys(d.kehadiran).forEach(k => { const a = l && l.kehadiran[k]; if (String(a == null ? '' : a) !== String(hadir[k])) beda.push({ f: 'Kehadiran ' + k, l: a == null ? '' : String(a), b: String(hadir[k]) }); });
     if (d.wali && d.wali !== (l && l.wali)) beda.push({ f: 'Wali kelas', l: (l && l.wali) || '', b: d.wali });
     if (l && !beda.length && JSON.stringify(nilai) === JSON.stringify(l.nilai)) continue;
     const kls = d.kelas || (l && l.kelas) || kelas;
-    Object.assign(x, { nilai, kelas: kls, tingkat: kls ? deteksiTingkat(kls) : null, dasar: l ? l.diubah_pada : null });
+    Object.assign(x, { nilai, kelas: kls, tingkat: d.tingkat || (kls ? deteksiTingkat(kls) : null), dasar: l ? l.diubah_pada : null });
     if (hadir) x.kehadiran = hadir;
     if (d.wali) x.wali = d.wali;
-    semester.push(x); riwayat.push({ siswa_id: d.s.id, aksi: aksi + ' (' + ta + ' semester ' + smt + ')', perubahan: beda });
+    semester.push(x); riwayat.push({ siswa_id: d.s.id, aksi: aksi + ' (' + x.tahun_ajaran + ' semester ' + x.semester + ')', perubahan: beda });
   }
   if (semester.length){ await biStore().simpan({ semester, riwayat }); await biMuat(); }
-  return semester.length;
+  return new Set(semester.map(x => x.siswa_id)).size;
 }
 
 /* ---------------- kelulusan per kelas ---------------- */
@@ -683,6 +684,12 @@ function biBacaExcel(buf){
       }
       rows.push({ no: r + 1, sel: b });
     }
+    /* Sel gabungan: isi sel pertamanya dicatat di seluruh kotak (g) agar judul bertingkat terbaca. */
+    (rng && ws['!merges'] || []).forEach(m => {
+      const asal = rows[m.s.r - rng.s.r] && rows[m.s.r - rng.s.r].sel[m.s.c - rng.s.c];
+      if (!asal || !asal.v) return;
+      for (let r = m.s.r; r <= m.e.r; r++) for (let c = m.s.c; c <= m.e.c; c++){ const x = rows[r - rng.s.r] && rows[r - rng.s.r].sel[c - rng.s.c]; if (x) x.g = asal.v; }
+    });
     return { nama, rows };
   }).filter(s => s.rows.some(r => r.sel.some(c => c.v)));
 }
@@ -704,7 +711,7 @@ function biPetakan(judul, buf, sasaran, profilKey, tebakLain, atas, lanjut){
   const profil = () => LS.get(profilKey, {});
   const sidik = (hd) => hd.map(biNorm).join('|');
   const gambar = () => {
-    const hd = rows[hIdx] ? rows[hIdx].sel.map(c => c.v) : [], simpanan = profil()[sidik(hd)];
+    const hd = rows[hIdx] ? rows[hIdx].sel.map(c => c.v || c.g || '') : [], simpanan = profil()[sidik(hd)];
     const dipakai = new Set();
     peta = hd.map((t, i) => {
       const n = biNorm(t);
@@ -742,7 +749,7 @@ function biPetakan(judul, buf, sasaran, profilKey, tebakLain, atas, lanjut){
         .filter(o => o.nama || o.nisn || o.nipd);
       if (!data.length) throw new Error('Tidak ada baris data di bawah judul kolom.');
       data.forEach(o => { if (o.nisn && o._angka.nisn && /^\d{7,9}$/.test(o.nisn)) o.nisn = o.nisn.padStart(10, '0'); });
-      if (await lanjut(data, peta) !== false){ const P = profil(); P[sidik(rows[hIdx].sel.map(c => c.v))] = peta.slice(); LS.set(profilKey, P); m.close(); }
+      if (await lanjut(data, peta) !== false){ const P = profil(); P[sidik(rows[hIdx].sel.map(c => c.v || c.g || ''))] = peta.slice(); LS.set(profilKey, P); m.close(); }
     })], true);
 }
 async function biImporSiswa(file){
@@ -795,15 +802,111 @@ async function biImporSiswa(file){
     })], true);
   });
 }
+function biMapel(n){
+  const alias = { mtk: 'matematika', mat: 'matematika', bindo: 'bahasa indonesia', 'b indonesia': 'bahasa indonesia', 'b indo': 'bahasa indonesia', 'b inggris': 'bahasa inggris', 'b ing': 'bahasa inggris', ipa: 'ilmu pengetahuan alam', ips: 'ilmu pengetahuan sosial' };
+  const cari = (x) => { const m = S.mapel.find(m => biNorm(m.nama) === x || (m.singkat && biNorm(m.singkat) === x)); return m ? m.nama : ''; };
+  return cari(n) || cari(alias[n] || n) || (S.mapel.find(m => alias[n] && biNorm(m.nama).startsWith(alias[n])) || {}).nama || '';
+}
+
+/* ---------- Leger e-Rapor "SEMESTER 1 S.D 6": baris mapel (sel gabungan), di bawahnya Smt1..Smt6 + rerata ---------- */
+function biBacaLeger(lembar){
+  const smtDari = (c) => { const m = biNorm(c.v).match(/^(?:smt|sem|smstr|semester) ?([1-6])$/); return m ? +m[1] : 0; };
+  for (const { rows } of lembar){
+    const h = rows.slice(0, 30).findIndex(r => r.sel.filter(smtDari).length >= 2);
+    if (h < 1) continue;
+    const kolom = [], id = {};
+    rows[h].sel.forEach((c, i) => {
+      const atas = rows.slice(Math.max(0, h - 4), h).map(r => r.sel[i].v || r.sel[i].g || '').reverse();
+      const smt = smtDari(c);
+      if (smt){ const m = atas.find(t => t && !/^mata pelajaran$/i.test(t)); if (m) kolom.push({ i, smt, mapel: biMapel(biNorm(m)) || m }); return; }
+      const n = biNorm(c.v || c.g || atas.find(Boolean) || '');
+      ['nama', 'nisn', 'nipd'].forEach(k => { if (id[k] == null && BI_TEBAK[k].includes(n)) id[k] = i; });
+    });
+    if (!kolom.length || (id.nama == null && id.nisn == null)) continue;
+    let kelas = '';
+    rows.slice(0, h).forEach(r => { const j = r.sel.findIndex(c => /^kelas\s*:?$/i.test(c.v)); if (j >= 0 && !kelas) kelas = normKelas((r.sel.slice(j + 1).find(c => c.v) || { v: '' }).v.replace(/^\s*:\s*/, '')); });
+    const ambil = (r, k) => id[k] == null ? '' : r.sel[id[k]].v;
+    const siswa = rows.slice(h + 1).map(r => {
+      let nisn = biIsi('nisn', ambil(r, 'nisn')); if (/^\d{7,9}$/.test(nisn)) nisn = nisn.padStart(10, '0');
+      return { no: r.no, nama: biTeks(ambil(r, 'nama')), nisn, nis: biIsi('nipd', ambil(r, 'nipd')), sel: r.sel };
+    }).filter(x => x.nama && (x.nisn || x.nis || kolom.some(k => x.sel[k.i].v !== '')));
+    if (siswa.length) return { kelas, kolom, siswa };
+  }
+  return null;
+}
+function biImporLeger(L){
+  const masalah = [], lewatNama = [], cocok = [], terpakai = new Set();
+  for (const x of L.siswa){
+    const c = biCari(x.nisn, x.nis, x.nama, L.kelas);
+    if (!c){ masalah.push('Baris ' + x.no + ': ' + x.nama + ' tidak ditemukan di buku induk, dilewati.'); continue; }
+    if (terpakai.has(c.s.id)){ masalah.push('Baris ' + x.no + ': ' + c.s.nama + ' muncul dua kali, baris ini dilewati.'); continue; }
+    terpakai.add(c.s.id); if (c.lewat === 'nama') lewatNama.push(c.s.nama);
+    const smt = {};
+    L.kolom.forEach(k => {
+      const t = String(x.sel[k.i].v).replace(',', '.').trim(); if (t === '' || t === '-') return;
+      if (isNaN(+t) || +t < 0 || +t > 100){ masalah.push('Baris ' + x.no + ': nilai ' + k.mapel + ' Smt ' + k.smt + ' "' + t + '" tidak valid, dilewati.'); return; }
+      (smt[k.smt] = smt[k.smt] || []).push({ mapel: k.mapel, nilai: +t, deskripsi: '' });
+    });
+    cocok.push({ s: c.s, smt });
+  }
+  const isi = [1, 2, 3, 4, 5, 6].filter(n => cocok.some(c => c.smt[n]));
+  if (!isi.length) throw new Error('Tidak ada nilai yang dapat diimpor. ' + (masalah[0] || ''));
+  const tk = L.kelas ? deteksiTingkat(L.kelas) : 7, thKini = +biPeriode().ta.slice(0, 4), awal = thKini - (tk - 7);
+  const inp = h('input', { type: 'text', value: awal + '/' + (awal + 1), 'aria-label': 'Tahun ajaran saat kelas 7' }), info = h('div', {}), wadah = h('div', { style: 'margin-top:14px' });
+  const cek = h('input', { type: 'checkbox' }), cekTeks = h('span', {}), cekBox = h('label', { class: 'msg info', style: 'display:flex;gap:8px;align-items:flex-start;cursor:pointer' }, cek, cekTeks);
+  const periode = (n) => { const t = +inp.value.trim().slice(0, 4) + Math.floor((n - 1) / 2); return { ta: t + '/' + (t + 1), smt: n % 2 ? 1 : 2, tingkat: 7 + Math.floor((n - 1) / 2) }; };
+  const masuk = cocok.map(c => c.s.tahun_masuk).filter(Boolean);
+  let lamaRinci = null;
+  const gambar = () => {
+    info.replaceChildren(); wadah.replaceChildren(); cekBox.hidden = true;
+    if (!biTaValid(inp.value.trim())){ info.append(h('p', { class: 'msg err' }, 'Tahun ajaran harus berformat 2026/2027.')); return; }
+    const beda = masuk.filter(t => t !== +inp.value.trim().slice(0, 4)).length;
+    if (masuk.length && beda > masuk.length / 2) info.append(h('p', { class: 'msg err' }, beda + ' dari ' + masuk.length + ' siswa tercatat masuk pada tahun lain. Periksa tahun ajarannya.'));
+    const mapelFile = new Set(L.kolom.map(k => normNama(k.mapel))), sisa = new Set();
+    isi.forEach(n => { const p = periode(n); cocok.filter(c => c.smt[n]).forEach(c => ((lamaRinci.get(biKunci({ siswa_id: c.s.id, tahun_ajaran: p.ta, semester: p.smt })) || {}).nilai || []).forEach(x => { if (!mapelFile.has(normNama(x.mapel))) sisa.add(x.mapel); })); });
+    if (sisa.size){
+      cekBox.hidden = false; cek.checked = [...sisa].every(m => /^(smt|sem|semester|rerata|rata|mata pelajaran|nama|nisn?|no)\b|^smt\d|^\d+$/i.test(m));
+      cekTeks.textContent = 'Hapus mapel yang tersimpan sebelumnya tetapi tidak ada di file ini: ' + [...sisa].join(', ') + '. Centang bila itu sisa impor yang salah.';
+    }
+    isi.forEach(n => {
+      const p = periode(n), ada = cocok.filter(c => c.smt[n]), mapel = [...new Set(L.kolom.filter(k => k.smt === n).map(k => k.mapel))].filter(m => ada.some(c => c.smt[n].some(x => x.mapel === m)));
+      wadah.append(h('details', { open: n === isi[isi.length - 1], style: 'margin-bottom:12px' }, h('summary', { style: 'cursor:pointer;font-weight:600' }, 'Smt' + n + ' → ' + p.ta + ' semester ' + p.smt + ' (' + ada.length + ' siswa, ' + mapel.length + ' mapel)'),
+        h('div', { style: 'margin-top:8px' }, tabelSederhana(['Siswa', ...mapel], ada.map(c => [c.s.nama, ...mapel.map(m => { const x = c.smt[n].find(z => z.mapel === m); return x ? x.nilai : '-'; })])))));
+    });
+  };
+  inp.oninput = gambar;
+  const m = bukaModal('Impor Leger e-Rapor' + (L.kelas ? ' — ' + L.kelas : ''), [
+    h('div', { class: 'stats-strip' }, h('span', { class: 'stat-pill' }, 'Siswa cocok ', h('b', {}, cocok.length + ' dari ' + L.siswa.length)), h('span', { class: 'stat-pill' }, 'Mapel ', h('b', {}, String(new Set(L.kolom.map(k => k.mapel)).size))), h('span', { class: 'stat-pill' }, 'Semester terisi ', h('b', {}, isi.map(n => 'Smt' + n).join(', ')))),
+    h('div', { style: 'max-width:320px' }, h('label', { class: 'f' }, 'Tahun ajaran saat kelas 7 (Smt1)'), inp),
+    h('p', { class: 'hint', style: 'margin-bottom:10px' }, 'Smt1–2 = kelas 7, Smt3–4 = kelas 8, Smt5–6 = kelas 9. Kolom rerata tidak diimpor. Cocokkan tabel di bawah dengan file Anda sebelum menyimpan.'),
+    info, cekBox,
+    masalah.length ? h('details', { class: 'msg err', open: true }, h('summary', {}, masalah.length + ' catatan pada file'), masalah.map(t => h('div', {}, t))) : null,
+    lewatNama.length ? h('p', { class: 'msg info' }, 'Dicocokkan lewat nama saja. Periksa: ' + lewatNama.join(', ')) : null, wadah],
+  [h('button', { type: 'button', onclick: () => m.close() }, 'Batal'), biTombol('primary', 'check', 'Simpan Nilai', async () => {
+    if (!lamaRinci) throw new Error('Data lama masih dimuat. Coba lagi sebentar.');
+    if (!biTaValid(inp.value.trim())) throw new Error('Tahun ajaran harus berformat 2026/2027.');
+    const mapelFile = new Set(L.kolom.map(k => normNama(k.mapel))), daftar = [];
+    cocok.forEach(c => isi.forEach(n => {
+      if (!c.smt[n]) return;
+      const p = periode(n), l = lamaRinci.get(biKunci({ siswa_id: c.s.id, tahun_ajaran: p.ta, semester: p.smt })), nilai = c.smt[n].slice();
+      /* Saat membersihkan, mapel sah yang kebetulan kosong di file dan capaian lama tetap dipertahankan. */
+      if (cek.checked && l) l.nilai.forEach(x => { const i = nilai.findIndex(z => normNama(z.mapel) === normNama(x.mapel)); if (i >= 0) nilai[i] = { ...nilai[i], deskripsi: x.deskripsi || '' }; else if (mapelFile.has(normNama(x.mapel))) nilai.push(x); });
+      daftar.push({ s: c.s, nilai, ...p, kelas: p.tingkat === tk ? L.kelas : '', ganti: cek.checked && !cekBox.hidden });
+    }));
+    const n = await biSimpanNilai(daftar, '', 0, '', 'Nilai diimpor dari leger e-Rapor');
+    m.close(); render(); toast(n ? 'Nilai ' + n + ' siswa disimpan dari leger.' : 'Tidak ada perubahan nilai.');
+  })], true);
+  info.append(h('p', { class: 'hint' }, 'Memuat nilai yang sudah tersimpan…'));
+  biStore().semester(cocok.map(c => c.s.id)).then(d => { lamaRinci = new Map(d.map(x => [biKunci(x), x])); gambar(); }).catch(e => { m.close(); toast('Impor gagal: ' + (e.message || e), true); });
+}
 async function biImporNilai(file){
   if (!BI.siswa.length) throw new Error('Buku induk masih kosong. Tambahkan siswanya dulu.');
+  const buf = await file.arrayBuffer(), leger = biBacaLeger(biBacaExcel(buf));
+  if (leger) return biImporLeger(leger);
   const p = biInputPeriode(biPeriode()), kelas = h('input', { type: 'text', placeholder: 'KELAS 7 (jika tidak ada di file)' });
   const sas = [['nama', 'Nama siswa'], ['nisn', 'NISN'], ['nipd', 'NIS'], ['_kelas', 'Kelas'], ['_wali', 'Wali kelas'], ['sakit', 'Sakit (hari)'], ['izin', 'Izin (hari)'], ['alpa', 'Alpa (hari)'],
     ['_mapel', 'Nama mapel (satu baris per mapel)'], ['_nilai', 'Nilai (satu baris per mapel)'], ['_desk', 'Deskripsi (satu baris per mapel)']];
-  const cariMapel = (n) => { const m = S.mapel.find(m => biNorm(m.nama) === n || (m.singkat && biNorm(m.singkat) === n)); return m ? m.nama : ''; };
-  const alias = { mtk: 'matematika', mat: 'matematika', bindo: 'bahasa indonesia', 'b indonesia': 'bahasa indonesia', 'b indo': 'bahasa indonesia', 'b inggris': 'bahasa inggris', 'b ing': 'bahasa inggris', ipa: 'ilmu pengetahuan alam', ips: 'ilmu pengetahuan sosial' };
-  const cari2 = (n) => cariMapel(n) || cariMapel(alias[n] || n) || (S.mapel.find(m => alias[n] && biNorm(m.nama).startsWith(alias[n])) || {}).nama || '';
-  biPetakan('Impor Nilai Lama', await file.arrayBuffer(), sas, 'bi_profil_nilai', (t, n) => { const m = cari2(n); return m ? 'mapel:' + m : ''; }, [...p.el, h('div', {}, h('label', { class: 'f' }, 'Kelas'), kelas)], (data, peta) => {
+  biPetakan('Impor Nilai Lama', buf, sas, 'bi_profil_nilai', (t, n) => { const m = biMapel(n); return m ? 'mapel:' + m : ''; }, [...p.el, h('div', {}, h('label', { class: 'f' }, 'Kelas'), kelas)], (data, peta) => {
     const { ta, smt } = p.baca(), panjang = peta.includes('_mapel') && peta.includes('_nilai'), kolom = peta.filter(k => k.startsWith('mapel:'));
     if (!panjang && !kolom.length && !peta.some(k => ['sakit', 'izin', 'alpa'].includes(k))) throw new Error('Belum ada kolom yang diartikan sebagai nilai mapel.');
     if (panjang && kolom.length) throw new Error('Pilih salah satu: satu kolom per mapel, atau satu baris per mapel.');
@@ -820,7 +923,7 @@ async function biImporNilai(file){
         if (d.nilai.some(n => normNama(n.mapel) === normNama(mapel))){ masalah.push('Baris ' + o._no + ': ' + mapel + ' untuk ' + c.s.nama + ' tercatat dua kali, dilewati.'); return; }
         d.nilai.push({ mapel, nilai: +t, deskripsi: biTeks(desk) });
       };
-      if (panjang){ if (biTeks(o._mapel)) tambah(cari2(biNorm(o._mapel)) || biTeks(o._mapel), o._nilai, o._desk); }
+      if (panjang){ if (biTeks(o._mapel)) tambah(biMapel(biNorm(o._mapel)) || biTeks(o._mapel), o._nilai, o._desk); }
       else kolom.forEach(k => tambah(k.slice(6), o[k]));
       ['sakit', 'izin', 'alpa'].forEach(k => { if (/^\d+$/.test(o[k] || '')){ d.kehadiran = d.kehadiran || {}; d.kehadiran[k] = +o[k]; } });
       if (biTeks(o._wali)) d.wali = biTeks(o._wali);
