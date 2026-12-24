@@ -656,6 +656,7 @@ async function biTarik(){
     rinci('Baru', R.baru.map(({ s }) => h('div', {}, s.nama + ' — ' + (s.kelas || 'tanpa kelas'))))
   ], [h('button', { type: 'button', onclick: () => m.close() }, 'Batal'), biTombol('primary', 'check', 'Simpan ke Buku Induk', async () => {
     const { ta, smt } = p.baca();
+    const infoGuru = await simpanGuruDapodik();
     const siswa = [...R.baru, ...R.berubah].map(x => biKirim(x.s));
     const riwayat = [...R.baru.map(x => ({ siswa_id: x.s.id, aksi: 'Ditarik dari Dapodik', perubahan: x.beda })), ...R.berubah.map(x => ({ siswa_id: x.s.id, aksi: 'Diperbarui dari Dapodik', perubahan: x.beda }))];
     R.hilang.forEach(s => { const n = { ...s, status: 'perlu_konfirmasi' }; siswa.push(biKirim(n)); riwayat.push({ siswa_id: s.id, aksi: 'Tidak ditemukan di Dapodik', perubahan: biBeda(s, n) }); });
@@ -667,10 +668,10 @@ async function biTarik(){
     });
     const muatan = { siswa, semester, riwayat };
     if (sekolah && !BI.pengaturan.nama_sekolah) muatan.pengaturan = { ...biKopDapodik(sekolah), ...Object.fromEntries(Object.entries(BI.pengaturan).filter(([, v]) => v)) };
-    if (!siswa.length && !semester.length && !muatan.pengaturan){ m.close(); toast('Tidak ada perubahan. Buku induk sudah sesuai Dapodik.'); return; }
+    if (!siswa.length && !semester.length && !muatan.pengaturan){ m.close(); toast('Tidak ada perubahan. Buku induk sudah sesuai Dapodik.' + infoGuru); return; }
     await biStore().simpan(muatan);
     await biMuat(); m.close(); render();
-    toast('Buku induk diperbarui: ' + R.baru.length + ' baru, ' + R.berubah.length + ' berubah, ' + R.hilang.length + ' perlu dikonfirmasi.');
+    toast('Buku induk diperbarui: ' + R.baru.length + ' baru, ' + R.berubah.length + ' berubah, ' + R.hilang.length + ' perlu dikonfirmasi.' + infoGuru);
   })], true);
 }
 

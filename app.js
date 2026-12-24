@@ -600,6 +600,7 @@ const demoStore = {
   _sr(){ return LS.get('demo_siswa_ref', []); },
   async daftarSiswaRef(){ return this._sr(); },
   async simpanSiswaRef(rows){ LS.set('demo_siswa_ref', rows); },
+  async simpanGuruRef(rows){ LS.set('demo_guru_ref', rows); },
   async tambahSiswaRef(s){
     const all = this._sr();
     const id = 'sr_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
@@ -894,6 +895,11 @@ const supaStore = {
   async daftarSiswaRef(){
     const { data, error } = await sb.from('erapor_siswa_ref').select('id,nama,nis,nisn,jk,tingkat,nama_kelas').order('tingkat').order('nama_kelas').order('nama');
     if (error) throw error; return data;
+  },
+  /* Data guru untuk SILIMA. Satu waktu sinkron per penarikan menandai guru yang masih ada di Dapodik. */
+  async simpanGuruRef(rows){
+    const { error } = await sb.from('erapor_guru_ref').upsert(rows, { onConflict: 'ptk_id' });
+    if (error) throw error;
   },
   async simpanSiswaRef(rows){
     await sb.from('erapor_siswa_ref').delete().neq('id', 0);
@@ -1300,6 +1306,34 @@ async function bukaModalDapodik(){
   };
 }
 
+/* Menyimpan data guru agar dapat diambil SILIMA. Kegagalan di sini tidak menggagalkan penarikan siswa. */
+async function simpanGuruDapodik(gtkRows){
+  try {
+    const rows = gtkRows || await ambilDapodik('getGtk');
+    const isi = (v) => { const t = bersihkan(v); return /^(null|-)$/i.test(t) ? '' : t; };
+    const waktu = new Date().toISOString(), M = new Map();
+    rows.forEach(g => {
+      const id = isi(g.ptk_id || g.ptk_terdaftar_id), nama = isi(g.nama || g.nama_ptk);
+      if (!id || !nama || M.has(id)) return;
+      const jk = isi(g.jenis_kelamin);
+      M.set(id, {
+        ptk_id: id, nama, nip: isi(g.nip), nuptk: isi(g.nuptk),
+        jk: /^l/i.test(jk) ? 'L' : (/^p/i.test(jk) ? 'P' : ''),
+        tempat_lahir: isi(g.tempat_lahir), tanggal_lahir: isi(g.tanggal_lahir).slice(0, 10),
+        status_kepegawaian: isi(g.status_kepegawaian_id_str || g.status_kepegawaian),
+        jenis_ptk: isi(g.jenis_ptk_id_str || g.jenis_ptk),
+        pangkat_golongan: isi(g.pangkat_golongan_terakhir || g.pangkat_golongan),
+        sinkron_pada: waktu
+      });
+    });
+    if (!M.size) return ' Data guru untuk SILIMA tidak terbaca.';
+    await store.simpanGuruRef([...M.values()]);
+    return ' ' + M.size + ' data guru siap diambil SILIMA.';
+  } catch (e){
+    console.warn('Data guru untuk SILIMA:', e);
+    return ' Data guru untuk SILIMA belum tersimpan: ' + (e.message || e);
+  }
+}
 async function tarikDariDapodik(){
   if ((S.pembelajaran.length || S.siswaRef.length) &&
       !confirm('Tarik dari Dapodik akan MENGGANTI seluruh daftar siswa aktif (' + S.siswaRef.length + ') dan daftar pembelajaran (' + S.pembelajaran.length + ') di aplikasi ini. Template, TP, dan nilai tidak disentuh. Lanjutkan?')) return;
@@ -1366,9 +1400,10 @@ async function tarikDariDapodik(){
     const kosong = pemb.filter(x => !x.guruNama).length;
     const tanpaKelas = siswa.filter(x => !sudah.has(x.peserta_didik_id)).length;
     const simpanBio = LS.set('demo_biodata', { waktu: new Date().toISOString(), totalPD: siswa.length, masuk: biodata.length, tanpaKelas, hilang: hilangIds.length, rows: biodata });
+    const infoGuru = guruTerbaca ? await simpanGuruDapodik(gtkRows) : '';
     if (!simpanBio) console.warn('Biodata lengkap tidak muat di penyimpanan browser.');
     toast('Dari Dapodik: ' + refSiswa.length + ' siswa, ' + pemb.length + ' pembelajaran' +
-      (guruTerbaca ? (kosong ? ' (' + kosong + ' tanpa guru).' : ', semua guru terisi.') : '. Data guru tidak terbaca, hanya wali kelas yang terisi.'), kosong > 0 || !guruTerbaca);
+      (guruTerbaca ? (kosong ? ' (' + kosong + ' tanpa guru).' : ', semua guru terisi.') : '. Data guru tidak terbaca, hanya wali kelas yang terisi.') + infoGuru, kosong > 0 || !guruTerbaca);
     await muatKonteks(); render();
   }, 'Tarik dari Dapodik gagal:');
 }
