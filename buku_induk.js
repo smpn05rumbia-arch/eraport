@@ -1123,6 +1123,13 @@ function biBacaLeger(lembar){
   }
   return null;
 }
+/* Untuk alumni: tahun masuk kelas 7 = tahun lulus dikurangi 3. Dipakai bila lebih dari separuh siswa di file sepakat. */
+function biTahunKelas7(list){
+  const suara = new Map();
+  list.forEach(s => { const t = s.status === 'lulus' && biTahunAkhir(s) ? +biTahunAkhir(s) - 3 : 0; if (t) suara.set(t, (suara.get(t) || 0) + 1); });
+  const [t, n] = [...suara].sort((a, b) => b[1] - a[1])[0] || [0, 0];
+  return n > list.length / 2 ? t : 0;
+}
 function biImporLeger(L){
   const masalah = [], lewatNama = [], cocok = [], terpakai = new Set();
   for (const x of L.siswa){
@@ -1143,7 +1150,7 @@ function biImporLeger(L){
   const isi = [1, 2, 3, 4, 5, 6].filter(n => cocok.some(c => c.smt[n] || (L.satu && n === 1 && c.hadir)));
   if (L.satu) cocok.forEach(c => { if (c.hadir && !c.smt[1]) c.smt[1] = []; });
   if (!isi.length) throw new Error('Tidak ada nilai yang dapat diimpor. ' + (masalah[0] || ''));
-  const tk = L.kelas ? deteksiTingkat(L.kelas) : 7, thKini = +biPeriode().ta.slice(0, 4), awal = thKini - (tk - 7);
+  const tk = L.kelas ? deteksiTingkat(L.kelas) : 7, thKini = +biPeriode().ta.slice(0, 4), awal = biTahunKelas7(cocok.map(c => c.s)) || thKini - (tk - 7);
   const inp = h('input', { type: 'text', value: L.satu ? L.ta : awal + '/' + (awal + 1), placeholder: '2025/2026', 'aria-label': L.satu ? 'Tahun ajaran nilai' : 'Tahun ajaran saat kelas 7' }), info = h('div', {}), wadah = h('div', { style: 'margin-top:14px' });
   const cek = h('input', { type: 'checkbox' }), cekTeks = h('span', {}), cekBox = h('label', { class: 'msg info', style: 'display:flex;gap:8px;align-items:flex-start;cursor:pointer' }, cek, cekTeks);
   const selS = h('select', { 'aria-label': 'Semester nilai' }, L.smt ? null : h('option', { value: '' }, 'Pilih semester'), [1, 2].map(n => h('option', { value: n, selected: L.smt === n }, n === 1 ? '1 (Ganjil)' : '2 (Genap)')));
