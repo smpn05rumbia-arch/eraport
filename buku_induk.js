@@ -5,7 +5,7 @@
 const BI = {
   dimuat: false, memuat: false, galat: null,
   siswa: [], semester: [], pengaturan: {},
-  cari: '', status: 'aktif', kelas: 'ALL', tahun: 'ALL',
+  cari: '', status: 'aktif', rinci: 'ALL', akhir: 'ALL', kelas: 'ALL', tahun: 'ALL',
   buka: null, bagian: 'biodata', detail: null, draf: {}
 };
 
@@ -272,14 +272,31 @@ function renderBukuInduk(app){
   biHalamanDaftar(app);
 }
 
+/* Kelompok daftar. BI.status menyimpan kelompok yang dibuka, BI.rinci saringan status di dalamnya. */
+const BI_KELOMPOK = {
+  aktif: ['Aktif', ['aktif']], lulus: ['Alumni', ['lulus']], berhenti: ['Pindah / Keluar', ['pindah', 'keluar']],
+  perlu_konfirmasi: ['Perlu dikonfirmasi', ['perlu_konfirmasi']], ALL: ['Semua', ['aktif', 'perlu_konfirmasi', 'lulus', 'pindah', 'keluar']]
+};
+const biTahunAkhir = (s) => (/(?:19|20)\d\d/.exec(biNilai(s, 'tanggal_akhir')) || [''])[0];
+function biBukaKelompok(k){ BI.status = k; BI.rinci = BI.akhir = BI.kelas = BI.tahun = 'ALL'; render(); }
+
 function biHalamanDaftar(app){
   const jml = (st) => BI.siswa.filter(s => s.status === st).length;
-  const kelas = [...new Set(BI.siswa.map(s => s.kelas).filter(Boolean))].sort();
-  const tahun = [...new Set(BI.siswa.map(s => s.tahun_masuk).filter(Boolean))].sort((a, b) => b - a);
-  const q = bersihkan(BI.cari).toLowerCase();
-  const tampil = BI.siswa.filter(s => (BI.status === 'ALL' ? s.status !== 'dibatalkan' : s.status === BI.status) &&
-    (BI.kelas === 'ALL' || s.kelas === BI.kelas) && (BI.tahun === 'ALL' || String(s.tahun_masuk) === BI.tahun) &&
-    (!q || (s.nama + ' ' + s.nis + ' ' + s.nisn).toLowerCase().includes(q)));
+  if (BI.status === 'perlu_konfirmasi' && !jml('perlu_konfirmasi')){ BI.status = 'aktif'; BI.kelas = BI.tahun = 'ALL'; }
+  const grup = BI_KELOMPOK[BI.status], isiGrup = BI.siswa.filter(s => grup[1].includes(s.status));
+  const adaAkhir = BI.status === 'lulus' || BI.status === 'berhenti', lblAkhir = BI.status === 'lulus' ? 'Lulus' : 'Keluar';
+  const kelas = [...new Set(isiGrup.map(s => s.kelas).filter(Boolean))].sort();
+  const tahun = [...new Set(isiGrup.map(s => s.tahun_masuk).filter(Boolean))].sort((a, b) => b - a);
+  const akhir = new Map(); if (adaAkhir) isiGrup.forEach(s => { const t = biTahunAkhir(s); akhir.set(t, (akhir.get(t) || 0) + 1); });
+  /* Pilihan yang sudah tidak ada lagi (misalnya setelah status diubah) dikembalikan ke semua. */
+  if (BI.kelas !== 'ALL' && !kelas.includes(BI.kelas)) BI.kelas = 'ALL';
+  if (BI.tahun !== 'ALL' && !tahun.some(t => String(t) === BI.tahun)) BI.tahun = 'ALL';
+  if (!adaAkhir || (BI.akhir !== 'ALL' && !akhir.has(BI.akhir === '-' ? '' : BI.akhir))) BI.akhir = 'ALL';
+  const q = bersihkan(BI.cari).toLowerCase(), cocok = (s) => !q || (s.nama + ' ' + s.nis + ' ' + s.nisn).toLowerCase().includes(q);
+  const dasar = BI.rinci === 'ALL' ? isiGrup : BI.siswa.filter(s => s.status === BI.rinci);
+  const tampil = dasar.filter(s => (BI.kelas === 'ALL' || s.kelas === BI.kelas) && (BI.tahun === 'ALL' || String(s.tahun_masuk) === BI.tahun) &&
+    (BI.akhir === 'ALL' || biTahunAkhir(s) === (BI.akhir === '-' ? '' : BI.akhir)) && cocok(s));
+  const diLuar = q && !tampil.length && BI.status !== 'ALL' ? BI.siswa.filter(s => s.status !== 'dibatalkan' && cocok(s)).length : 0;
   const aktif = BI.siswa.filter(s => s.status === 'aktif');
   const rata = aktif.length ? Math.round(aktif.reduce((t, s) => t + biKelengkapan(s).persen, 0) / aktif.length) : 0;
   const kpi = (label, val, sub, ic, warna) => h('div', { class: 'kpi-card' },
@@ -294,7 +311,7 @@ function biHalamanDaftar(app){
       kpi('Lulus / Pindah / Keluar', jml('lulus') + ' / ' + jml('pindah') + ' / ' + jml('keluar'), 'Tetap tersimpan', 'archive', 'indigo'),
       kpi('Kelengkapan', rata + '%', 'Rata-rata siswa aktif', 'list-checks', rata >= 90 ? 'ok' : 'amber')),
     jml('perlu_konfirmasi') ? h('p', { class: 'msg info' }, jml('perlu_konfirmasi') + ' siswa tidak lagi ditemukan di Dapodik. Buka datanya dan tentukan: lulus, pindah, keluar, atau tetap aktif. ',
-      h('button', { class: 'sm', onclick: () => { BI.status = 'perlu_konfirmasi'; BI.kelas = BI.tahun = 'ALL'; render(); } }, 'Tampilkan')) : null,
+      h('button', { class: 'sm', onclick: () => biBukaKelompok('perlu_konfirmasi') }, 'Tampilkan')) : null,
     BI.siswa.length && biKopKurang(BI.pengaturan).length ? h('p', { class: 'msg info' }, 'Kop lembar cetak belum lengkap: ' + biKopKurang(BI.pengaturan).join(', ') + '. ', biTombol('sm', null, 'Lengkapi', biModalPengaturan)) : null,
     h('div', { class: 'card' },
       h('div', { class: 'card-head' },
@@ -303,25 +320,34 @@ function biHalamanDaftar(app){
           biTombol('sm primary', 'download', 'Tarik dari Dapodik', biTarik),
           biTombol('sm', 'graduation-cap', 'Arsipkan Nilai', biModalArsip),
           biTombol('sm', 'award', 'Luluskan Kelas 9', biModalLulus))),
+      h('div', { class: 'row', role: 'group', 'aria-label': 'Kelompok siswa', style: 'gap:8px;margin-bottom:12px' },
+        Object.entries(BI_KELOMPOK).map(([k, [l, st]]) => { const n = BI.siswa.filter(s => st.includes(s.status)).length, on = BI.status === k;
+          return k === 'perlu_konfirmasi' && !n ? null : h('button', { type: 'button', class: on ? 'primary' : '', 'aria-pressed': on ? 'true' : 'false', 'data-kelompok': k, onclick: () => biBukaKelompok(k) },
+            l + ' ', h('b', { style: 'font-variant-numeric:tabular-nums' }, String(n))); }).filter(Boolean)),
       h('div', { class: 'progres-toolbar' },
         h('div', { class: 'row', style: 'gap:8px' },
           h('input', { id: 'cari-bi', type: 'text', class: 'progres-search', placeholder: 'Cari nama, NIS, atau NISN…', value: BI.cari, oninput: (e) => { BI.cari = e.target.value; renderKeepFocus('cari-bi'); } }),
-          pilih('status', [['ALL', 'Semua status'], ...Object.entries(BI_STATUS).map(([k, v]) => [k, v[0]])]),
+          BI.status === 'berhenti' ? pilih('rinci', [['ALL', 'Pindah dan keluar'], ['pindah', 'Pindah'], ['keluar', 'Keluar']]) : null,
+          BI.status === 'ALL' ? pilih('rinci', [['ALL', 'Semua status'], ...Object.entries(BI_STATUS).map(([k, v]) => [k, v[0]])]) : null,
+          adaAkhir ? pilih('akhir', [['ALL', 'Semua tahun ' + lblAkhir.toLowerCase()], ...[...akhir].filter(([t]) => t).sort((a, b) => b[0] - a[0]).map(([t, n]) => [t, lblAkhir + ' ' + t + ' (' + n + ')']),
+            ...(akhir.has('') ? [['-', 'Tahun belum diisi (' + akhir.get('') + ')']] : [])]) : null,
           pilih('kelas', [['ALL', 'Semua kelas'], ...kelas.map(k => [k, k])]),
           pilih('tahun', [['ALL', 'Semua tahun masuk'], ...tahun.map(t => [t, 'Masuk ' + t])])),
         h('div', { class: 'row' },
           biTombol('sm', 'printer', 'Cetak yang tampil', () => biCetak(tampil)),
           biTombol('sm', 'file-spreadsheet', 'Ekspor Excel', () => biEkspor(tampil)))),
       tampil.length ? h('div', { class: 'tpwrap' }, h('table', { class: 'tbl-compact' },
-        h('thead', {}, h('tr', {}, ['No', 'Nama Siswa', 'NIS', 'NISN', 'L/P', 'Kelas', 'Masuk', 'Status', 'Kelengkapan'].map(t => h('th', {}, t)))),
+        h('thead', {}, h('tr', {}, ['No', 'Nama Siswa', 'NIS', 'NISN', 'L/P', adaAkhir ? 'Kelas terakhir' : 'Kelas', 'Masuk', ...(adaAkhir ? ['Tanggal ' + lblAkhir.toLowerCase()] : []), 'Status', 'Kelengkapan'].map(t => h('th', {}, t)))),
         h('tbody', {}, tampil.map((s, i) => { const l = biKelengkapan(s); return h('tr', {},
           h('td', { class: 'n' }, i + 1),
           h('td', {}, h('button', { class: 'ghost sm', style: 'color:var(--brand);font-weight:600;padding:2px 0;text-align:left', onclick: () => biBuka(s.id) }, s.nama)),
           h('td', {}, s.nis || '-'), h('td', {}, s.nisn || '-'), h('td', {}, s.jk || '-'), h('td', {}, s.kelas || '-'), h('td', {}, s.tahun_masuk || '-'),
+          adaAkhir ? h('td', {}, biNilai(s, 'tanggal_akhir') ? biTglIndo(biNilai(s, 'tanggal_akhir')) : '-') : null,
           h('td', {}, biBadge(s.status)),
           h('td', { title: l.kosong.length ? 'Belum terisi: ' + l.kosong.join(', ') : 'Lengkap' }, h('div', { class: 'prog-wrap' },
             h('div', { class: 'prog-bar' }, h('div', { class: 'prog-fill ' + (l.persen >= 90 ? 'ok' : (l.persen >= 60 ? 'mid' : 'zero')), style: 'width:' + l.persen + '%' })), h('span', { class: 'cnt' }, l.persen + '%')))); }))))
-        : h('p', { class: 'empty' }, BI.siswa.length ? 'Tidak ada siswa yang cocok dengan saringan ini.' : 'Buku induk masih kosong. Klik Tarik dari Dapodik untuk mengisinya.')),
+        : h('p', { class: 'empty' }, diLuar ? ['Tidak ada di ' + grup[0] + ' dengan saringan ini, tetapi ada ' + diLuar + ' siswa yang cocok di Semua. ', h('button', { class: 'sm', onclick: () => biBukaKelompok('ALL') }, 'Lihat di Semua')] :
+          BI.siswa.length ? (isiGrup.length ? 'Tidak ada siswa yang cocok dengan saringan ini.' : 'Belum ada siswa di kelompok ' + grup[0] + '.') : 'Buku induk masih kosong. Klik Tarik dari Dapodik untuk mengisinya.')),
     h('div', { class: 'card' },
       h('h2', {}, 'Data Lama, Cadangan, dan Kop'),
       h('p', { class: 'hint', style: 'margin-bottom:12px' }, 'File Excel dengan susunan kolom apa pun dapat dipakai; arti setiap kolom dipilih saat impor.'),
@@ -1018,7 +1044,7 @@ async function biImporSiswa(file){
       }
       if (!siswa.length) throw new Error('Tidak ada data yang perlu disimpan.');
       await biStore().simpan({ siswa, riwayat });
-      m.close(); BI.status = 'ALL'; await biMuat(); render(); toast(siswa.length + ' data siswa disimpan dari Excel.');
+      m.close(); BI.status = 'ALL'; BI.rinci = BI.akhir = 'ALL'; await biMuat(); render(); toast(siswa.length + ' data siswa disimpan dari Excel.');
     })], true);
   });
 }
